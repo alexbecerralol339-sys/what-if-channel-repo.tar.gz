@@ -14,6 +14,7 @@ When the backlog is empty, the run invents a new topic that isn't in **Done**.
 
 ## Backlog
 - [ ] What if the oceans disappeared?
+- [ ] What if the Moon crashed into Earth?
 - [ ] What if every satellite fell at once?
 - [ ] What if the Moon disappeared?
 - [ ] What if Earth had rings?
@@ -38,4 +39,3 @@ When the backlog is empty, the run invents a new topic that isn't in **Done**.
 - [ ] What if Earth were twice as big?
 - [ ] What if everyone on Earth jumped at once?
 - [ ] What if we terraformed Mars?
-- [ ] What if the Moon crashed into Earth?
