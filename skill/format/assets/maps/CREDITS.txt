@@ -1,0 +1,5 @@
+earth_day.png, earth_night.png, moon.png: from the three.js examples (examples/textures/planets), derived from NASA imagery
+(Blue Marble, Earth at Night / Black Marble, lunar imagery). Converted to grayscale.
+mars.png: mars_1k_color.jpg by James Hastings-Trew, Planet Pixel Emporium (planetpixelemporium.com), made from NASA/USGS data.
+Converted to grayscale. Check that site's terms before commercial use.
+The Sun's surface is procedural: the Sun has no fixed surface map.

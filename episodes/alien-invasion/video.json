@@ -1,0 +1,41 @@
+{
+  "title": "What if? Aliens invaded Earth",
+  "theme": "./look.json",
+  "size": "16:9",
+  "voice": {
+    "provider": "elevenlabs",
+    "id": "cgSgspJ2msm6clMCkdW9",
+    "model": "eleven_multilingual_v2"
+  },
+  "music": {
+    "src": "assets/pad66.wav",
+    "volume": 0.35,
+    "credit": "Original ambient loop made for the what-if-flight format"
+  },
+  "captions": true,
+  "defaults": "0.6",
+  "fps": 60,
+  "watermark": false,
+  "sfx": "minimal",
+  "camera": "still",
+  "motionBlur": false,
+  "end": 0,
+  "fonts": [
+    {
+      "family": "Geist",
+      "src": "assets/fonts/Geist-Black.woff2",
+      "weight": 900
+    },
+    {
+      "family": "Geist",
+      "src": "assets/fonts/Geist-Bold.woff2",
+      "weight": 700
+    },
+    {
+      "family": "Geist",
+      "src": "assets/fonts/Geist-SemiBold.woff2",
+      "weight": 600
+    }
+  ],
+  "speed": 1
+}

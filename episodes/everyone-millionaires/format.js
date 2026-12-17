@@ -1,0 +1,472 @@
+// what-if-flight: the engine. One continuous camera flight past Earth, the Moon, Mars and
+// the Sun, drawn in dark blue and gold. The planets are rasterised from real maps
+// (assets/maps) into scan lines whose thickness follows how bright that point of the map is.
+// scenes.js calls flight({ stops, keys, ... }); everything about one video lives there.
+// Times are story seconds: 0 is the first stop, the intro runs before 0. Not to scale.
+
+let W = 1920, H = 1080, CX = 960, CY = 540, F = 1400, SHIFT = 170, SHIFTY = 0;
+// Where the words go. Set per size in sizeTo(); 16:9 values here.
+let LAY = { fig: [150, 116, 26], tag: [1770, 116, 22, 'TAG · NOT TO SCALE'], year: [1770, 888, 26], tl: [150, 1250, 880, 18], big: [150, 330, 200, 26, 520, 1100], transit: [150, 210, 30], right: 1770, lead: 24 };
+function sizeTo(s) {
+  W = s.W; H = s.H;
+  if (!s.portrait) return;
+  const { left, right, top } = s.safe, x = left + 21;
+  CX = W / 2; CY = H / 2; SHIFT = 0; SHIFTY = 170; F = 1600;
+  LAY = { fig: [x, top + 50, 30], tag: [right, top + 50, 19, 'NOT TO SCALE'], year: [right, top + 140, 26], tl: [x, right - 220, top + 130, 20], big: [x, top + 400, 230, 28, 460, right - x], transit: [x, top + 330, 34], right, lead: 30 };
+}
+const BLUE = '#071330', GRID = '#1d3a78', GOLD = '#E0B04A', PALE = '#F7DE9A';
+const GOLD_RGB = [224, 176, 74], PALE_RGB = [247, 222, 154];
+const TAU = Math.PI * 2, RAD = Math.PI / 180;
+
+// ---- maps, read once into brightness arrays ---------------------------------
+async function loadMap(file) {
+  const img = new Image();
+  img.src = new URL(`./assets/maps/${file}`, import.meta.url).href;
+  await img.decode();
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height).data, a = new Float32Array(c.width * c.height);
+  for (let i = 0; i < a.length; i++) a[i] = d[i * 4] / 255;
+  return { w: c.width, h: c.height, a };
+}
+const MAPS = Object.fromEntries(await Promise.all([['day', 'earth_day.png'], ['night', 'earth_night.png'], ['moon', 'moon.png'], ['mars', 'mars.png']].map(async ([k, f]) => [k, await loadMap(f)])));
+function sample(m, lon, lat) {
+  let u = lon / TAU + 0.5; u -= Math.floor(u);
+  const x = Math.min(m.w - 1, (u * m.w) | 0), y = Math.min(m.h - 1, Math.max(0, ((0.5 - lat / Math.PI) * m.h) | 0));
+  return m.a[y * m.w + x];
+}
+
+// ---- small maths ------------------------------------------------------------
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const seg = (T, a, b) => clamp((T - a) / (b - a), 0, 1);
+const lerp = (a, b, p) => a + (b - a) * p;
+const sp = (T, t0, w = 16) => { const t = T - t0; return t <= 0 ? 0 : 1 - (1 + w * t) * Math.exp(-w * t); }; // critically damped: never overshoots
+const expIn = (p) => (p <= 0 ? 0 : p >= 1 ? 1 : (Math.pow(2, 10 * p) - 1) / 1023);
+const expOut = (p) => 1 - expIn(1 - p);
+const smooth = (p) => p * p * p * (p * (p * 6 - 15) + 10);
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => mul(a, 1 / (Math.hypot(...a) || 1));
+const rotY = (v, a) => [v[0] * Math.cos(a) + v[2] * Math.sin(a), v[1], -v[0] * Math.sin(a) + v[2] * Math.cos(a)];
+const rotX = (v, a) => [v[0], v[1] * Math.cos(a) - v[2] * Math.sin(a), v[1] * Math.sin(a) + v[2] * Math.cos(a)];
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+
+// ---- the world (not to scale) -----------------------------------------------
+export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
+export { add };
+// set by flight(cfg)
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null;
+let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
+// when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
+const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
+const at = (show) => (STOPS.find((s) => s.show === show) || { t0: NEVER }).t0;
+const stopOf = (show) => STOPS.find((s) => s.show === show) || { t0: NEVER, t1: -NEVER };
+const R = { earth: 10, moon: 2.7, mars: 5.3, sun: 110 };
+function camera(T) {
+  let i = 0; while (i < KEYS.length - 2 && T >= KEYS[i + 1].t) i++;
+  const a = KEYS[i], b = KEYS[i + 1], dt = b.t - a.t, s = clamp((T - a.t) / dt, 0, 1);
+  const h00 = 2 * s ** 3 - 3 * s ** 2 + 1, h10 = s ** 3 - 2 * s ** 2 + s, h01 = -2 * s ** 3 + 3 * s ** 2, h11 = s ** 3 - s ** 2;
+  const va = a.v || [0, 0, 0], vb = b.v || [0, 0, 0];
+  const p = [0, 1, 2].map((k) => h00 * a.p[k] + h10 * dt * va[k] + h01 * b.p[k] + h11 * dt * vb[k]);
+  const q = [0, 1, 2].map((k) => lerp(a.q[k], b.q[k], smooth(s)));
+  const f = norm(sub(q, p)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+  return { p, f, r, u };
+}
+function project(cam, X) {
+  const d = sub(X, cam.p), z = dot(d, cam.f);
+  if (z < 0.5) return null;
+  return { x: CX + SHIFT + (F * dot(d, cam.r)) / z, y: CY + SHIFTY - (F * dot(d, cam.u)) / z, z, s: F / z };
+}
+const onScreen = (pr, m = 0) => pr && pr.x > -m && pr.x < W + m && pr.y > -m && pr.y < H + m;
+
+// ---- drawing layer (our own canvas, copied to the frame once) ----------------
+let L = null, g = null, S = null, TILE = null;
+function layer() {
+  if (!L) {
+    L = document.createElement('canvas'); L.width = W; L.height = H; g = L.getContext('2d');
+    S = document.createElement('canvas');
+    TILE = document.createElement('canvas'); TILE.width = TILE.height = 10;
+    const t = TILE.getContext('2d'); t.strokeStyle = GOLD; t.lineWidth = 1.6;
+    t.beginPath(); t.moveTo(-1, 11); t.lineTo(11, -1); t.stroke();
+  }
+  return g;
+}
+function font(size, weight = 700, track = 0) { g.font = `${weight} ${size}px Geist`; g.letterSpacing = `${track}px`; }
+function line(pts, { w = 2, color = GOLD, dashed = false, alpha = 1, core = true } = {}) {
+  if (pts.length < 2) return;
+  g.save(); g.globalAlpha = alpha; g.lineCap = 'round'; g.lineJoin = 'round'; g.setLineDash(dashed ? [10, 8] : []);
+  g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])));
+  g.strokeStyle = color; g.lineWidth = dashed ? w * 0.6 : w; g.stroke();
+  if (core && !dashed && w >= 2) { g.strokeStyle = PALE; g.lineWidth = w * 0.3; g.stroke(); }
+  g.restore();
+}
+function label(str, x, y, { size = 24, weight = 700, track = 0.2, align = 'left', color = GOLD, chars = Infinity, alpha = 1 } = {}) {
+  const s = str.slice(0, Math.max(0, Math.floor(chars)));
+  if (!s || alpha <= 0) return;
+  g.save(); font(size, weight, size * track); g.textAlign = align; g.fillStyle = color; g.globalAlpha = alpha; g.fillText(s, x, y); g.restore();
+}
+
+// A sphere from a map: an opaque dark disk, then gold scan lines on a fixed 7 px pitch,
+// each as thick as the brightness of the map at that point, then a crisp limb.
+function sphere(cam, C, rad, shade) {
+  const pr = project(cam, C);
+  if (!pr) return null;
+  const Rs = rad * pr.s;
+  if (Rs < 0.6 || pr.x + Rs < 0 || pr.x - Rs > W || pr.y + Rs < 0 || pr.y - Rs > H) return pr;
+  g.fillStyle = BLUE; g.beginPath(); g.arc(pr.x, pr.y, Rs, 0, TAU); g.fill();
+  const x0 = Math.max(0, Math.floor(pr.x - Rs)), x1 = Math.min(W, Math.ceil(pr.x + Rs)), y0 = Math.max(0, Math.floor(pr.y - Rs)), y1 = Math.min(H, Math.ceil(pr.y + Rs));
+  const bw = x1 - x0, bh = y1 - y0;
+  if (bw > 1 && bh > 1) {
+    const img = new ImageData(bw, bh), d = img.data;
+    const pitch = Rs > 40 ? 7 : Math.max(2.5, Rs / 6), tmax = pitch - 1.4;
+    for (let k = Math.floor(y0 / pitch); k * pitch < y1; k++) {
+      const yc = k * pitch + pitch / 2, ny = -(yc - pr.y) / Rs;
+      if (Math.abs(ny) >= 1) continue;
+      const half = Math.sqrt(1 - ny * ny) * Rs, xa = Math.max(x0, Math.ceil(pr.x - half)), xb = Math.min(x1 - 1, Math.floor(pr.x + half));
+      let v = 0;
+      for (let x = xa; x <= xb; x++) {
+        if (((x - xa) & 1) === 0) {
+          const nx = (x + 0.5 - pr.x) / Rs, nz2 = 1 - nx * nx - ny * ny;
+          if (nz2 <= 0) { v = 0; continue; }
+          const nz = -Math.sqrt(nz2);
+          const N = [0, 1, 2].map((j) => nx * cam.r[j] + ny * cam.u[j] + nz * cam.f[j]);
+          v = clamp(shade(N, -nz), 0, 1);
+        }
+        const t = 0.25 + v * tmax, top = yc - t / 2, bot = yc + t / 2, col = v > 0.82 ? PALE_RGB : GOLD_RGB;
+        for (let py = Math.floor(top); py < Math.ceil(bot); py++) {
+          if (py < y0 || py >= y1) continue;
+          const cov = Math.min(py + 1, bot) - Math.max(py, top);
+          if (cov <= 0) continue;
+          const i = ((py - y0) * bw + (x - x0)) * 4, a = Math.round(cov * 255);
+          if (a > d[i + 3]) { d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = a; }
+        }
+      }
+    }
+    S.width = bw; S.height = bh; S.getContext('2d').putImageData(img, 0, 0); g.drawImage(S, x0, y0);
+  }
+  g.save(); g.strokeStyle = GOLD; g.lineWidth = 2; g.beginPath(); g.arc(pr.x, pr.y, Rs, 0, TAU); g.stroke(); g.restore();
+  return { ...pr, Rs };
+}
+const behind = (pr, body) => body && body.Rs && pr.z > body.z && Math.hypot(pr.x - body.x, pr.y - body.y) < body.Rs;
+
+// ---- shading from the maps --------------------------------------------------
+const toSun = (C) => norm(sub(SUN, C));
+const earthSpin = (T) => 1.15 + T * 0.03;
+function shadeEarth(T) {
+  const Ld = toSun(EARTH), a = earthSpin(T);
+  return (N) => {
+    const b = rotY(N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
+    const day = clamp((sample(MAPS.day, lon, lat) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
+    const night = sample(MAPS.night, lon, lat) * clamp((0.12 - lam) * 5, 0, 1);
+    const v = Math.max(day * 0.85 * (1 + 0.8 * FX.lit(EARTH)), night * 1.15);
+    return lerp(v, 0.5, FX.burn); // after the blast: the map is gone
+  };
+}
+const shadeRock = (map, C) => { const Ld = toSun(C); return (N) => { const b = N, lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)); return 0.04 + sample(map, lon, lat) * clamp(dot(N, Ld) * 1.25, 0, 1) * 1.05 * (1 + 0.8 * FX.lit(C)); }; };
+function shadeSun(T) {
+  return (N, mu) => {
+    const b = rotY(N, -T * 0.05), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1));
+    const gran = 0.5 + 0.5 * Math.sin(lon * 90 + Math.sin(lat * 70 + T * 0.6) * 1.5) * Math.sin(lat * 85 + Math.cos(lon * 60 - T * 0.4) * 1.5);
+    return Math.max((0.3 + 0.7 * mu) * (0.88 + 0.12 * gran), FX.flash, FX.core); // limb darkening times granulation (procedural); white-hot when it blows
+  };
+}
+
+// ---- things around the planets ------------------------------------------------
+let SATS = null, STARS = null, MIRRORS = null;
+function setup(s) {
+  if (SATS) return;
+  SATS = Array.from({ length: 2600 }, (_, i) => {
+    const meo = i % 9 === 0, r = R.earth * (meo ? 2 + 0.6 * s.rand(i + 11) : 1.05 + 0.22 * s.rand(i + 12) ** 2);
+    return { r, inc: (s.rand(i + 13) - 0.5) * Math.PI, node: s.rand(i + 14) * TAU, ph: s.rand(i + 15) * TAU, w: 0.9 * (R.earth / r) ** 1.5 };
+  });
+  STARS = Array.from({ length: 700 }, (_, i) => { const z = s.rand(i + 21) * 2 - 1, a = s.rand(i + 22) * TAU, k = Math.sqrt(1 - z * z); return { d: [k * Math.cos(a), z, k * Math.sin(a)], b: s.rand(i + 23) }; });
+  if (NOVA) {
+    const aim = norm(sub(NOVA.blast[1], SUN));
+    DEBRIS = Array.from({ length: 2400 }, (_, i) => {
+      const z = s.rand(i + 41) * 2 - 1, q = s.rand(i + 42) * TAU, k = Math.sqrt(1 - z * z), u = [k * Math.cos(q), z, k * Math.sin(q)];
+      return { d: i % 2 ? u : norm(add(aim, mul(u, 0.035 * s.rand(i + 43)))), j: s.rand(i + 44) };
+    });
+  }
+  MIRRORS = Array.from({ length: 3200 }, (_, i) => {
+    const band = i % 5, r = R.sun * (1.4 + 0.12 * band + 0.08 * s.rand(i + 31));
+    return { r, inc: (band - 2) * 14 * RAD + (s.rand(i + 32) - 0.5) * 4 * RAD, node: band * 0.7, ph: s.rand(i + 33) * TAU, w: 0.22 * (R.sun * 1.4 / r) ** 1.5, at: s.rand(i + 34) };
+  });
+}
+const orbitPos = (C, o, T) => { const a = o.ph + o.w * T; return add(C, rotY(rotX([Math.cos(a) * o.r, 0, Math.sin(a) * o.r], o.inc), o.node)); };
+
+function satellites(cam, T, earth, front) {
+  g.fillStyle = GOLD;
+  for (const o of SATS) {
+    if (FX.burn > o.ph / TAU) continue;
+    const pr = project(cam, orbitPos(EARTH, o, T));
+    if (!onScreen(pr)) continue;
+    const isFront = !earth || pr.z <= earth.z;
+    if (isFront !== front || behind(pr, earth)) continue;
+    const k = clamp(pr.s * 0.08, 1.2, 3); g.globalAlpha = 0.85; g.fillRect(pr.x - k / 2, pr.y - k / 2, k, k);
+  }
+  g.globalAlpha = 1;
+}
+
+// 2032: an equatorial ring turning with the Earth, four elevators from the surface to the ring
+function ring(cam, T, earth, front) {
+  const r0 = at('ring'), build = expOut(seg(T, r0 - 2.5, r0 + 0.5));
+  if (build <= 0) return;
+  const a = earthSpin(T), pt = (r, phi, y = 0) => project(cam, add(EARTH, rotY([Math.cos(phi) * r, y, Math.sin(phi) * r], a)));
+  const n = 180;
+  for (const rr of [17.4, 18.6]) {
+    let run = [], runFront = null;
+    const flush = () => { if (run.length > 1) line(run, runFront ? { w: 2.4 } : { dashed: true, alpha: 0.7 }); run = []; };
+    for (let i = 0; i <= n * build; i++) {
+      const pr = pt(rr, (i / n) * TAU);
+      if (!pr) { flush(); continue; }
+      const f = pr.z <= earth.z;
+      if (f !== runFront) { const last = run[run.length - 1]; flush(); if (last) run.push(last); runFront = f; }
+      if (f === front) run.push([pr.x, pr.y]); else { flush(); runFront = f; }
+    }
+    flush();
+  }
+  for (let i = 0; i < n * build; i += 4) { // modules on the ring, as short gold ticks
+    const p1 = pt(17.4, (i / n) * TAU), p2 = pt(18.6, (i / n) * TAU);
+    if (p1 && p2 && (p1.z <= earth.z) === front) line([[p1.x, p1.y], [p2.x, p2.y]], { w: 1.4, core: false, alpha: front ? 1 : 0.6 });
+  }
+  const grow = expOut(seg(T, r0 + 0.4, r0 + 2));
+  for (let e = 0; e < 4; e++) {
+    const phi = e * (TAU / 4) + 0.4, p0 = pt(10, phi), p1 = pt(10 + 12 * grow, phi);
+    if (!p0 || !p1 || grow <= 0) continue;
+    const mid = pt(10 + 6 * grow, phi), f = mid && mid.z <= earth.z;
+    if (f !== front) continue;
+    line([[p0.x, p0.y], [p1.x, p1.y]], f ? { w: 2.2 } : { dashed: true, alpha: 0.6 });
+    if (grow > 0.98) {
+      const cw = pt(22, phi); if (cw) line([[cw.x - 5, cw.y - 5], [cw.x + 5, cw.y - 5], [cw.x + 5, cw.y + 5], [cw.x - 5, cw.y + 5], [cw.x - 5, cw.y - 5]], { w: 1.6, core: false });
+      for (let c = 0; c < 2; c++) { const cl = pt(10.2 + 7.6 * (((T - r0 - 2) * 0.18 + c * 0.5 + e * 0.13) % 1), phi); if (cl) { g.fillStyle = PALE; g.fillRect(cl.x - 3, cl.y - 3, 6, 6); } }
+    }
+  }
+}
+
+// a plan view drawn on a surface point that faces the camera
+function planAt(cam, C, rad, dir, T, t0, draw, scale = 0.04) {
+  const pr = project(cam, add(C, mul(dir, rad)));
+  const facing = dot(dir, norm(sub(cam.p, C)));
+  if (!onScreen(pr, 100) || facing < 0.15) return null;
+  const k = pr.s * rad * scale * Math.sqrt(facing);
+  draw(pr.x, pr.y, k, (i) => sp(T, t0 + i * 0.18, 14));
+  return pr;
+}
+function hatchRect(x0, y0, x1, y1, p = 1) {
+  if (p <= 0) return;
+  g.save(); g.beginPath(); g.rect(x0, y0, (x1 - x0) * p, y1 - y0); g.clip();
+  g.strokeStyle = GOLD; g.lineWidth = 1.2; g.beginPath();
+  for (let c = x0 - (y1 - y0); c < x1; c += 5) { g.moveTo(c, y1); g.lineTo(c + (y1 - y0), y0); }
+  g.stroke(); g.restore();
+  line([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], { w: 1.4, core: false });
+}
+const circle = (x, y, r, n = 40) => Array.from({ length: n + 1 }, (_, i) => [x + Math.cos((i / n) * TAU) * r, y + Math.sin((i / n) * TAU) * r]);
+
+const BASE_DIR = norm([-0.92, 0.2, 0.3]);
+function moonBase(cam, T) {
+  return planAt(cam, MOON, R.moon, BASE_DIR, T, at('base') + 0.5, (x, y, k, p) => {
+    [[-3.2, -0.6, 1.6], [-0.4, -1.4, 1.2], [1.8, 0.4, 1.0]].forEach(([dx, dy, r], i) => { const q = p(i); if (q > 0.01) { line(circle(x + dx * k, y + dy * k, r * k * q), { w: 2 }); line(circle(x + dx * k, y + dy * k, r * k * q * 0.55), { w: 1.2, core: false }); } });
+    const c = p(3); if (c > 0.01) line([[x - 3.2 * k, y - 0.6 * k], [lerp(x - 3.2 * k, x - 0.4 * k, c), lerp(y - 0.6 * k, y - 1.4 * k, c)]], { w: 1.6, core: false });
+    hatchRect(x + 0.4 * k, y + 2 * k, x + 4.2 * k, y + 3.2 * k, p(4)); // solar arrays
+    hatchRect(x - 4.4 * k, y + 2 * k, x - 1.2 * k, y + 3.2 * k, p(5));
+    const pad = p(6); if (pad > 0.01) { line(circle(x + 4.6 * k, y - 2.2 * k, 1.5 * k * pad), { w: 1.6, core: false }); line([[x + 3.6 * k, y - 2.2 * k], [x + 5.6 * k, y - 2.2 * k]], { w: 1.2, core: false }); }
+  });
+}
+const CITY_DIRS = [[-0.95, 0.28, 0.05], [-0.88, -0.3, 0.25], [-0.8, 0.05, -0.5], [-0.75, 0.45, 0.4]].map(norm);
+function marsCities(cam, T) {
+  return CITY_DIRS.map((dir, ci) => planAt(cam, MARS, R.mars, dir, T, at('cities') + 0.5 + ci * 0.5, (x, y, k, p) => {
+    const q = p(0); if (q <= 0.01) return;
+    line(circle(x, y, 3.2 * k * q, 48), { w: 2 });
+    for (let r = 0; r < 6; r++) { const a = r * (TAU / 6) + 0.3; line([[x + Math.cos(a) * 1.1 * k, y + Math.sin(a) * 1.1 * k], [x + Math.cos(a) * 3.2 * k * q, y + Math.sin(a) * 3.2 * k * q]], { w: 1.2, core: false }); }
+    const blocks = p(1); g.fillStyle = GOLD;
+    for (let b = 0; b < 14 * blocks; b++) { const a = b * 2.4, d = (1.5 + (b % 3) * 0.55) * k; g.fillRect(x + Math.cos(a) * d - 0.3 * k, y + Math.sin(a) * d - 0.3 * k, 0.6 * k, 0.6 * k); }
+    line(circle(x, y, 1.0 * k * p(2)), { w: 1.8 });
+  }, 0.028));
+}
+
+function mirrors(cam, T, sun, front) {
+  const m0 = at('mirrors'), n = expOut(seg(T, m0 - 4.5, m0 + 2));
+  if (n <= 0) return;
+  g.strokeStyle = GOLD; g.lineWidth = 1.4; g.beginPath();
+  for (const o of MIRRORS) {
+    if (o.at > n) continue;
+    const a = o.ph + o.w * T, c = add(SUN, rotY(rotX([Math.cos(a) * o.r, 0, Math.sin(a) * o.r], o.inc), o.node));
+    const pr = project(cam, c);
+    if (!onScreen(pr)) continue;
+    if ((!sun || pr.z <= sun.z) !== front || behind(pr, sun)) continue;
+    const t = rotY(rotX([-Math.sin(a), 0, Math.cos(a)], o.inc), o.node), p2 = project(cam, add(c, mul(t, 2.2)));
+    if (!p2) continue;
+    g.moveTo(pr.x, pr.y); g.lineTo(p2.x, p2.y);
+  }
+  g.stroke();
+}
+
+// ---- the overlay: grid, year, captions, timeline ------------------------------
+function grid() {
+  g.save(); g.strokeStyle = GRID; g.lineWidth = 1;
+  for (let x = CX % 60; x <= W; x += 60) { g.globalAlpha = Math.round((x - CX) / 60) % 5 === 0 ? 0.5 : 0.22; g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); }
+  for (let y = CY % 60; y <= H; y += 60) { g.globalAlpha = Math.round((y - CY) / 60) % 5 === 0 ? 0.5 : 0.22; g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
+  g.restore();
+}
+function stars(cam) {
+  g.fillStyle = GOLD;
+  for (const st of STARS) {
+    const z = dot(st.d, cam.f); if (z < 0.05) continue;
+    const x = CX + SHIFT + (F * dot(st.d, cam.r)) / z, y = CY + SHIFTY - (F * dot(st.d, cam.u)) / z;
+    if (x < 0 || x > W || y < 0 || y > H) continue;
+    g.globalAlpha = 0.18 + st.b * 0.35; g.fillRect(x, y, 1.6, 1.6);
+  }
+  g.globalAlpha = 1;
+}
+function yearOf(T) {
+  for (let i = 0; i < STOPS.length; i++) {
+    const s = STOPS[i]; if (T <= s.t1) return T >= s.t0 || i === 0 ? s.year : lerp(STOPS[i - 1].year, s.year, smooth(seg(T, STOPS[i - 1].t1, s.t0)));
+  }
+  return STOPS[STOPS.length - 1].year;
+}
+function bigYear(stop, T) {
+  const inn = sp(T, stop.t0 - 0.2, 14), out = stop.t1 >= END ? 0 : expIn(seg(T, stop.t1 - 0.1, stop.t1 + 0.35));
+  if (inn <= 0.001 || out >= 1) return;
+  const [x, yb, size0, lsize, ul, maxW] = LAY.big, str = stop.big ?? String(stop.year);
+  font(size0, 900, 0); const size = Math.min(size0, Math.floor(size0 * maxW / g.measureText(str).width));
+  g.save(); g.beginPath(); g.rect(0, yb - size, W, size + 8); g.clip(); // digits rise out of the baseline and drop back into it
+  font(size, 900, 0); g.lineJoin = 'round';
+  [...str].forEach((ch, i) => {
+    const cx = x + g.measureText(str.slice(0, i)).width;
+    const dy = size * (1 - sp(T, stop.t0 - 0.2 + i * 0.05, 16)) + size * expIn(seg(T, stop.t1 - 0.1 + i * 0.04, stop.t1 + 0.3 + i * 0.04));
+    g.fillStyle = g.createPattern(TILE, 'repeat'); g.fillText(ch, cx, yb + dy);
+    g.strokeStyle = GOLD; g.lineWidth = 2.4; g.strokeText(ch, cx, yb + dy);
+    g.globalAlpha = 0.45; g.lineWidth = 1.2; g.strokeText(ch, cx + 3, yb + dy + 2); g.globalAlpha = 1;
+  });
+  g.restore();
+  const typed = seg(T, stop.t0 + 0.2, stop.t0 + 0.8) * (1 - seg(T, stop.t1 - 0.2, stop.t1 + 0.1));
+  stop.line.forEach((l, i) => label(l, x + 4, yb + 30 + lsize + i * lsize * 1.4, { chars: l.length * typed * 1.2, size: lsize, track: 0.16 }));
+  if (inn > 0.01) line([[x, yb + 18], [x + ul * Math.min(inn, 1 - out), yb + 18]], { w: 2 });
+}
+function overlay(T) {
+  let idx = 0; while (idx < STOPS.length - 1 && T >= (STOPS[idx].t1 + STOPS[idx + 1].t0) / 2) idx++;
+  label(T < -0.3 ? 'FIG. 00 — PROLOGUE' : `FIG. 0${idx + 1} — ${STOPS[idx].name}`, LAY.fig[0], LAY.fig[1], { size: LAY.fig[2] });
+  label(LAY.tag[3].replace('TAG', TAG), LAY.tag[0], LAY.tag[1], { size: LAY.tag[2], align: 'right', alpha: 0.8 });
+  const yr = yearOf(T);
+  label(CLOCK(yr), LAY.year[0], LAY.year[1], { size: LAY.year[2], align: 'right' });
+  const [tx0, tx1, ty] = LAY.tl, X = (y) => lerp(tx0, tx1, span(y));
+  line([[tx0, ty], [tx1, ty]], { w: 1.4, core: false, alpha: 0.7 });
+  STOPS.forEach((s) => { const x = X(s.year), on = yr >= s.year - 0.01; g.save(); g.translate(x, ty); g.rotate(Math.PI / 4); g.strokeStyle = GOLD; g.lineWidth = 1.6; g.fillStyle = GOLD; g.beginPath(); g.rect(-6, -6, 12, 12); on ? g.fill() : g.stroke(); g.restore(); label(s.tick ?? s.big ?? String(s.year), x, ty - 18, { size: LAY.tl[3], align: 'center', track: 0.1, alpha: on ? 1 : 0.6 }); });
+  const px = X(yr); line([[px, ty - 10], [px, ty + 10]], { w: 3 });
+  STOPS.forEach((s) => bigYear(s, T));
+  if (TITLE && T < 0.5) bigYear(TITLE, T);
+  // between stops: a typed transit readout, so the empty flight still says where it goes
+  for (let i = 1; i < STOPS.length; i++) {
+    const a = STOPS[i - 1].t1 + 0.4, b = STOPS[i].t0 - 0.3;
+    if (T > a && T < b) {
+      const txt = `IN TRANSIT → ${STOPS[i].name}`, p = seg(T, a, a + 0.8), q = 1 - seg(T, b - 0.3, b);
+      const [tx, ty2, ts] = LAY.transit;
+      label(txt, tx, ty2, { size: ts, chars: txt.length * p, alpha: q });
+      label(`${Math.round(seg(T, a, b) * 100)}%`, tx, ty2 + ts * 1.4, { size: ts * 0.73, alpha: 0.75 * q });
+    }
+  }
+}
+
+// 0..1 along the timeline: by value, or (even) one equal step per stop
+function span(v) {
+  const n = STOPS.length - 1;
+  if (!EVEN) return (v - STOPS[0].year) / (STOPS[n].year - STOPS[0].year);
+  let i = 0; while (i < n - 1 && v > STOPS[i + 1].year) i++;
+  return (i + seg(v, STOPS[i].year, STOPS[i + 1].year)) / n;
+}
+
+// ---- nova: the Sun blows up at NOVA.t. A light front reaches each body at the story time
+// cfg.nova.light gives; a slower blast shell reaches NOVA.blast's body at its time. ------
+const dist = (a, b) => Math.hypot(...sub(a, b));
+const through = (T, pts) => { // piecewise-linear through [t, r] points, carried on past the last
+  let i = 1; while (i < pts.length - 1 && T > pts[i][0]) i++;
+  const [ta, ra] = pts[i - 1], [tb, rb] = pts[i];
+  return ra + ((rb - ra) * (T - ta)) / (tb - ta);
+};
+const FX = { light: -1, blast: -1, flash: 0, core: 0, size: 1, burn: 0, lit: () => 0 };
+function novaAt(T) {
+  if (!NOVA || T < NOVA.t) { Object.assign(FX, { light: -1, blast: -1, flash: 0, core: 0, size: 1, burn: 0, lit: () => 0 }); return; }
+  const n = NOVA.t, [tb, B] = NOVA.blast;
+  FX.light = through(T, [[n, 0], ...NOVA.light.map(([t, C]) => [t, dist(C, SUN)])]);
+  FX.blast = through(T, [[n, R.sun], [tb, dist(B, SUN)]]);
+  FX.flash = seg(T, n, n + 0.15) * (1 - seg(T, n + 0.6, n + 1.6));
+  FX.size = lerp(1, 0.18, expOut(seg(T, n + 0.2, n + 2.5))); // what is left: a small white-hot core
+  FX.core = 0.95 * seg(T, n + 0.2, n + 1);
+  FX.burn = seg(T, tb, tb + 2.5);
+  FX.lit = (C) => seg(FX.light, dist(C, SUN), dist(C, SUN) + 60);
+}
+let DEBRIS = null;
+function shells(cam) { // outlines, while the camera is still outside them
+  const pr = project(cam, SUN), d = dist(cam.p, SUN);
+  if (!pr) return;
+  const ring = (r, o) => { if (r > 0 && d > r * 1.02) line(circle(pr.x, pr.y, (F * r) / Math.sqrt(d * d - r * r), 160), o); };
+  ring(FX.light, { w: 1.6, color: PALE, core: false });
+  ring(FX.blast, { w: 2.6 }); ring(FX.blast * 0.95, { w: 1.2, core: false });
+}
+function debris(cam) { // the blast shell as streaks, thickest on the way to its target
+  if (FX.blast <= 0) return;
+  g.strokeStyle = GOLD; g.lineWidth = 1.4; g.beginPath();
+  for (const o of DEBRIS) {
+    const r = FX.blast * (0.97 + 0.03 * o.j), a = project(cam, add(SUN, mul(o.d, r))), b = project(cam, add(SUN, mul(o.d, r - 0.025 * FX.blast)));
+    if (!a || !b || !onScreen(a, 40)) continue;
+    g.moveTo(a.x, a.y); g.lineTo(b.x, b.y);
+  }
+  g.stroke();
+}
+function crossings(cam, T) { // a hard scan-line flash when a front passes the camera
+  if (FX.light < 0) return;
+  const d = dist(cam.p, SUN), past = (r, rate) => (r > d ? 1 - clamp((r - d) / rate, 0, 1) : 0);
+  const rate = (k) => Math.abs(k(T + 0.05) - k(T)) * 12 || 1; // how far a front moves in 0.6 s
+  const lightRate = rate((t) => through(t, [[NOVA.t, 0], ...NOVA.light.map(([tt, C]) => [tt, dist(C, SUN)])]));
+  const f = past(FX.light, lightRate);
+  if (f <= 0) return;
+  g.save(); g.globalAlpha = 0.9 * f; g.fillStyle = PALE;
+  for (let y = 0; y < H; y += 7) g.fillRect(0, y, W, 6 * f);
+  g.restore();
+}
+
+// ---- one frame --------------------------------------------------------------------
+function frame(s, ctx, T) {
+  layer(); setup(s); novaAt(T);
+  const cam = camera(T);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = BLUE; g.fillRect(0, 0, W, H);
+  grid(); stars(cam);
+  const groups = [
+    { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); mirrors(cam, T, sun, true); shells(cam); } },
+    { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS)); const c = marsCities(cam, T); cityLabels(c, T); } },
+    { C: MOON, draw: () => { sphere(cam, MOON, R.moon, shadeRock(MAPS.moon, MOON)); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
+    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); satellites(cam, T, e, true); if (e) ring(cam, T, e, true); } },
+  ];
+  groups.map((o) => ({ ...o, z: dot(sub(o.C, cam.p), cam.f) })).sort((a, b) => b.z - a.z).forEach((o) => o.draw());
+  debris(cam); crossings(cam, T);
+  overlay(T);
+  ctx.drawImage(L, 0, 0);
+}
+function leader(pr, text, T, t0) {
+  const p = expOut(seg(T, t0, t0 + 0.35)); if (p <= 0) return;
+  const d = pr.x + 400 > LAY.right ? -1 : 1, x1 = pr.x + d * 170 * p, y1 = pr.y - 120 * p; // leaders turn left near the right edge
+  line([[pr.x, pr.y], [x1, y1], [x1 + d * 60 * p, y1]], { w: 1.6, core: false });
+  label(text, x1 + d * 70, y1 + 8, { chars: text.length * p * 1.4, size: LAY.lead, align: d < 0 ? 'right' : 'left' });
+}
+function cityLabels(cities, T) {
+  cities.forEach((c, i) => { if (c && T > at('cities') - 6.5 && T < stopOf('cities').t1 + 3 && i < 2) leader(c, `CITY 0${i + 1}`, T, at('cities') + 1.7 + i * 0.4); });
+}
+
+// The scene: flight(cfg) returns the scene function for scenes.js.
+// cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
+export function flight(cfg) {
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null } = cfg);
+  if (cfg.clock) CLOCK = cfg.clock;
+  END = STOPS[STOPS.length - 1].t1;
+  const sfx = cfg.sfx || [];
+  return (s) => {
+    sizeTo(s);
+    s.camera([]); // the flight is drawn by this code; explainroo's own camera stays still
+    s.quiet();
+    s.draw({ at: 0 }, (ctx, life) => frame(s, ctx, clamp(life.local - INTRO, -INTRO, END - 0.001)));
+    for (const [t, name] of sfx) s.sfx(name, t + INTRO, { gain: 0.4, dur: name === 'rise' ? 1.2 : undefined });
+  };
+}

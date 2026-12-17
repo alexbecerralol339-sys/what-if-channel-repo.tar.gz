@@ -1,0 +1,5 @@
+out/
+build/
+history/
+node_modules/
+*.mp4

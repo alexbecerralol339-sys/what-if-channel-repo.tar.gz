@@ -1,0 +1,39 @@
+# Topics
+
+Each daily run takes the first unchecked topic in **Backlog**, makes it, ticks it and moves it to **Done**.
+Edit the backlog freely: reorder it, add your own ideas, delete ones you don't want.
+When the backlog is empty, the run invents a new topic that isn't in **Done**.
+
+## Done
+- [x] 2026-12-15 What if? The next 30 years — `episodes/next-30-years`
+- [x] 2026-12-16 What if? The Sun exploded — `episodes/sun-explodes`
+- [x] 2026-12-16 What if? Everyone became a millionaire — `episodes/everyone-millionaires`
+- [x] 2026-12-16 What if? The power went out for a week — `episodes/power-out`
+- [x] 2026-12-17 What if? Aliens invaded Earth — `episodes/alien-invasion`
+
+## Backlog
+- [ ] What if a solar storm like 1859's hit today?
+- [ ] What if every satellite fell at once?
+- [ ] What if the Moon disappeared?
+- [ ] What if Earth had rings?
+- [ ] What if we found life on Mars?
+- [ ] What if humans left Earth for 100 years?
+- [ ] What if we surrounded the Sun with mirrors?
+- [ ] What if Earth stopped spinning?
+- [ ] What if night never came?
+- [ ] What if a giant asteroid were headed for Earth?
+- [ ] What if we built a city on the Moon?
+- [ ] What if the internet went down for a day?
+- [ ] What if Earth had a second Moon?
+- [ ] What if a day lasted 48 hours?
+- [ ] What if all the ice on Earth melted?
+- [ ] What if we could travel at the speed of light?
+- [ ] What if Mars had oceans again?
+- [ ] What if every flight stopped for a year?
+- [ ] What if the Moon were twice as close?
+- [ ] What if everyone lived in one city?
+- [ ] What if a space elevator were built?
+- [ ] What if GPS shut down for good?
+- [ ] What if Earth were twice as big?
+- [ ] What if everyone on Earth jumped at once?
+- [ ] What if we terraformed Mars?

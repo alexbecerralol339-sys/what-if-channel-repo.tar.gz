@@ -1,0 +1,16 @@
+The Sun can't explode. It's far too small to go supernova. But what if it did?
+
+One shot, no cuts: we ride the light from the Sun to Earth, the Moon and Mars, then wait for the blast.
+
+0:00 The Sun explodes
+8:20 The flash reaches Earth
+8:21 The Moon lights up
+12:40 Mars sees it (12:40 at Mars's average distance; really 4 to 21 minutes)
+~4 hours The blast wave reaches Earth (assuming debris at about 10,000 km/s)
+
+Not to scale. Every frame is drawn by code.
+Earth and Moon maps: derived from NASA imagery (Blue Marble, Black Marble, lunar imagery), via the three.js examples.
+Mars map: James Hastings-Trew, Planet Pixel Emporium, from NASA/USGS data.
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Space #Sun #Supernova

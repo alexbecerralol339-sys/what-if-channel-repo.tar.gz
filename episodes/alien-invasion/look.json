@@ -1,0 +1,6 @@
+{
+  "extends": "midnight",
+  "name": "blue-gold",
+  "fonts": { "body": { "family": "Geist", "weight": 600 } },
+  "caption": { "bg": "rgba(7,19,48,0.9)", "fg": "#E0B04A", "active": "#F7DE9A" }
+}
