@@ -56,6 +56,20 @@ for (const f of fs.existsSync(jobsDir) ? fs.readdirSync(jobsDir) : []) {
   if (!old || j.attempt > old.attempt) clips.set(j.request.text, { attempt: j.attempt, file: path.join(dir, j.output.file) });
 }
 
+const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+// median pitch of the voiced 40 ms frames, by autocorrelation (70-500 Hz); 0 if none
+function medianPitch(x, sr) {
+  const N = Math.round(sr * 0.04), lo = Math.floor(sr / 500), hi = Math.ceil(sr / 70), found = [];
+  for (let i = 0; i + N <= x.length; i += Math.round(sr * 0.02)) {
+    let e = 0, peak = 0;
+    for (let k = i; k < i + N; k++) { e += x[k] * x[k]; peak = Math.max(peak, Math.abs(x[k])); }
+    if (peak < 0.03) continue;
+    let best = 0, lag = 0;
+    for (let L = lo; L <= hi; L++) { let s = 0; for (let k = i; k + L < i + N; k++) s += x[k] * x[k + L]; if (s > best) { best = s; lag = L; } }
+    if (lag && best > 0.3 * e) found.push(sr / lag);
+  }
+  return median(found);
+}
 const LOUD = 0.004, QUIET = 0.0005; // explainroo's trim threshold; the end of an audible tail (-66 dB)
 let problems = 0;
 for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.endsWith('.json'))) {
@@ -66,7 +80,7 @@ for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.en
   if (ch !== 1) throw new Error(`${wavFile}: expected mono`);
   const out = new Float32Array(old.length);
   const win = Math.round(sr * 0.01), ms = (x) => Math.round((sr * x) / 1000);
-  const report = [];
+  const report = [], pitches = [];
   info.chunks.forEach((c, ci) => {
     const clip = clips.get(c.text);
     const at = Math.round(c.start * sr), len = Math.round((c.end - c.start) * sr);
@@ -103,10 +117,17 @@ for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.en
     // self-check: the sentence must now end quietly
     let endPeak = 0;
     for (let i = Math.max(0, piece.length - ms(20)); i < piece.length; i++) endPeak = Math.max(endPeak, Math.abs(piece[i]));
-    if (endPeak > LOUD) { problems++; report.push(`  STILL ENDS LOUD: ${c.text}`); }
+    if (endPeak > LOUD) { problems++; report.push(`  STILL ENDS LOUD (ElevenLabs cut it off mid-word; buy it again): ${c.text}`); }
+    pitches.push({ c, hz: medianPitch(piece, sr) });
     const delta = (piece.length - len) / sr;
     if (clicks || Math.abs(delta) > 0.02) report.push(`  ${(c.start).toFixed(2)}s ${clicks ? 'removed an end click, ' : ''}${delta >= 0 ? 'kept' : 'dropped'} ${Math.abs(delta * 1000).toFixed(0)} ms ${delta >= 0 ? 'more quiet tail' : 'of near-silence'}:${c.text.slice(0, 50)}`);
   });
+  // a sentence far above or below the voice's usual pitch sounds odd (a squeaky "What if?")
+  const usual = median(pitches.map((x) => x.hz).filter(Boolean));
+  if (pitches.length >= 5) for (const { c, hz } of pitches) if (hz && (hz > usual * 1.3 || hz < usual * 0.7)) {
+    problems++;
+    report.push(`  ODD PITCH (${Math.round(hz)} Hz, the voice is usually ${Math.round(usual)} Hz; buy it again): ${c.text}`);
+  }
   writeWav(wavFile, out, sr);
   console.log(`${info.id}: ${info.chunks.length} sentences rejoined with fades\n${report.join('\n')}`);
 }
