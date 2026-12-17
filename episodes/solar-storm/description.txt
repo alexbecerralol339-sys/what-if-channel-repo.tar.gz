@@ -1,0 +1,22 @@
+What if the biggest solar storm ever recorded hit us today? In 1859 it set telegraph wires sparking. We follow it from the Sun to Earth, in one unbroken shot.
+
+0:00 What if?
+0:05 Hour 0 – A giant flare erupts on the Sun
+0:19 Minute 8 – The flash arrives, radio goes quiet
+0:32 Hour 17 – The storm cloud slams into Earth
+0:48 Hour 24 – Grids could fail as night falls
+1:04 Months – Repairs could take months, even years
+
+The facts:
+- The 1859 "Carrington Event" flare was seen by Richard Carrington on 1 September 1859; its cloud reached Earth in about 17.6 hours, and auroras were seen as far south as the Caribbean.
+- A flare's light and X-rays reach Earth in about 8 minutes and can black out shortwave radio on the day side.
+- In February 2022, a minor geomagnetic storm caused about 38 newly launched Starlink satellites to re-enter.
+- In March 1989, a geomagnetic storm caused a roughly nine-hour blackout in Quebec.
+Everything after "it hits" is a possibility, not a forecast: how much a storm like 1859's would damage GPS, satellites and power grids today, and how long repairs would take, depends on the storm and on preparations. Estimates vary widely.
+Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #SolarStorm #CarringtonEvent #Space #Science
