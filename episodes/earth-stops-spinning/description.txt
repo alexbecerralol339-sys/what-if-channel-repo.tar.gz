@@ -1,0 +1,20 @@
+What if Earth suddenly stopped spinning? The ground would halt, but the air and the oceans would keep going. We follow what could happen next, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – The equator spins at about 1,670 km/h
+0:20 Second 0 – The ground halts, the air does not
+0:31 Minute 1 – Supersonic winds could sweep the equator
+0:43 Month 6 – One day lasts a whole year
+0:56 Years – Oceans could flow to the poles
+
+The facts:
+- Earth turns once a day; at the equator the ground moves at about 1,670 km/h, faster than the speed of sound in air (about 1,235 km/h).
+- Without the spin, one day and one night would together last a year: about six months of daylight, then six months of night.
+- Earth bulges about 21 km at the equator. Models suggest that without the spin the oceans would drain toward the poles, leaving one large continent around the equator.
+Earth can't really stop like this: nothing known could stop it, and the effects shown here are possibilities, not predictions. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Earth #Space #Science #Shorts
