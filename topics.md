@@ -13,6 +13,7 @@ When the backlog is empty, the run invents a new topic that isn't in **Done**.
 - [x] 2026-12-17 What if? A solar storm like 1859's hit today — `episodes/solar-storm`
 
 ## Backlog
+- [ ] What if Earth stopped spinning?
 - [ ] What if the oceans disappeared?
 - [ ] What if the Moon crashed into Earth?
 - [ ] What if every satellite fell at once?
@@ -21,7 +22,6 @@ When the backlog is empty, the run invents a new topic that isn't in **Done**.
 - [ ] What if we found life on Mars?
 - [ ] What if humans left Earth for 100 years?
 - [ ] What if we surrounded the Sun with mirrors?
-- [ ] What if Earth stopped spinning?
 - [ ] What if night never came?
 - [ ] What if a giant asteroid were headed for Earth?
 - [ ] What if we built a city on the Moon?
