@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -160,11 +160,19 @@ function shadeEarth(T) {
   const Ld = toSun(EARTH), a = earthSpin(T);
   return (N) => {
     const b = rotY(N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
-    const day = clamp((sample(MAPS.day, lon, lat) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
+    const day = clamp((oceansTo(sample(MAPS.day, lon, lat), lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
     const night = sample(MAPS.night, lon, lat) * clamp((0.12 - lam) * 5, 0, 1) * cityOn(lon, lat, T);
     const v = Math.max(day * 0.85 * (1 + 0.8 * FX.lit(EARTH)), night * 1.15);
     return lerp(v, 0.5, FX.burn); // after the blast: the map is gone
   };
+}
+// cfg.oceans(T) = 0..1: the seas drain to the poles. Land (map value ~0.5) spreads from the
+// equator to 38 degrees, ocean (~0.14) floods from the poles down to 42 degrees, 5-degree soft edges.
+function oceansTo(m, lat, T) {
+  const p = OCEANS ? clamp(OCEANS(T), 0, 1) : 0;
+  if (p <= 0) return m;
+  const a = Math.abs(lat) / RAD, land = 1 - seg(a, p * 38 - 5, p * 38), sea = seg(a, 90 - p * 48, 95 - p * 48);
+  return lerp(lerp(m, Math.max(m, 0.5), land), Math.min(m, 0.14), sea);
 }
 // cfg.lights(T) = share of the night lights that are on (0..1). Cells of about 3 degrees switch
 // on or off whole, in a fixed random order, so cities go dark and come back one at a time.
@@ -183,7 +191,7 @@ function shadeSun(T) {
 }
 
 // ---- things around the planets ------------------------------------------------
-let SATS = null, STARS = null, MIRRORS = null;
+let SATS = null, STARS = null, MIRRORS = null, FLUNG = null;
 function setup(s) {
   if (SATS) return;
   SATS = Array.from({ length: 2600 }, (_, i) => {
@@ -198,6 +206,11 @@ function setup(s) {
       return { d: i % 2 ? u : norm(add(aim, mul(u, 0.035 * s.rand(i + 43)))), j: s.rand(i + 44) };
     });
   }
+  // cfg.fling = { t, dur }: when the spin stops, loose things keep going east, fastest at the equator
+  if (FLING) FLUNG = Array.from({ length: FLING.count || 1400 }, (_, i) => {
+    const lat = Math.asin((s.rand(i + 61) * 2 - 1) * 0.85), lon = s.rand(i + 62) * TAU;
+    return { b: [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)], v: Math.cos(lat) * (3 + 3 * s.rand(i + 63)), go: s.rand(i + 64) * 1.5 };
+  });
   if (FLEET) SHIPS = Array.from({ length: FLEET.ships || 90 }, (_, i) => {
     const a = s.rand(i + 51) * TAU, rr = 0.55 + 0.45 * s.rand(i + 52);
     return { off: [Math.cos(a) * rr, (s.rand(i + 53) - 0.5) * 0.3, Math.sin(a) * rr], spin: 0.12 + 0.1 * s.rand(i + 54) };
@@ -209,6 +222,22 @@ function setup(s) {
 }
 const orbitPos = (C, o, T) => { const a = o.ph + o.w * T; return add(C, rotY(rotX([Math.cos(a) * o.r, 0, Math.sin(a) * o.r], o.inc), o.node)); };
 
+function flung(cam, T, earth, front) {
+  if (!FLING) return;
+  const a = earthSpin(FLING.t), dur = FLING.dur || 8;
+  for (const o of FLUNG) {
+    const tau = T - FLING.t - o.go;
+    if (tau <= 0 || tau > dur) continue;
+    const N = rotY(o.b, a), E = norm(sub(rotY(o.b, a + 0.01), N)); // the way the ground was moving
+    const at = (u) => project(cam, add(EARTH, add(mul(N, R.earth * 1.01), mul(E, o.v * Math.max(0, u)))));
+    const p1 = at(tau), p0 = at(tau - 0.3);
+    if (!p1 || !p0 || !onScreen(p1, 20)) continue;
+    const isFront = !earth || p1.z <= earth.z;
+    if (isFront !== front || behind(p1, earth)) continue;
+    line([[p0.x, p0.y], [p1.x, p1.y]], { w: clamp(p1.s * 0.12, 1.2, 3), alpha: 0.9 * (1 - seg(tau, dur - 2, dur)), core: false });
+    const k = clamp(p1.s * 0.25, 1.5, 5); g.globalAlpha = 0.9 * (1 - seg(tau, dur - 2, dur)); g.fillStyle = PALE; g.fillRect(p1.x - k / 2, p1.y - k, k, k * 1.6); g.globalAlpha = 1; // a building
+  }
+}
 function satellites(cam, T, earth, front) {
   g.fillStyle = GOLD;
   for (const o of SATS) {
@@ -475,7 +504,7 @@ function frame(s, ctx, T) {
     { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); mirrors(cam, T, sun, true); shells(cam); } },
     { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS)); const c = marsCities(cam, T); cityLabels(c, T); } },
     { C: MOON, draw: () => { sphere(cam, MOON, R.moon, shadeRock(MAPS.moon, MOON)); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
-    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); satellites(cam, T, e, true); if (e) ring(cam, T, e, true); } },
+    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); satellites(cam, T, e, true); flung(cam, T, e, true); if (e) ring(cam, T, e, true); } },
   ];
   groups.map((o) => ({ ...o, z: dot(sub(o.C, cam.p), cam.f) })).sort((a, b) => b.z - a.z).forEach((o) => o.draw());
   debris(cam); crossings(cam, T); fleet(cam, T);
@@ -495,7 +524,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];

@@ -5,6 +5,7 @@ import { flight, EARTH, add } from './format.js';
 
 const INTRO = 6;
 const STOP = 14; // Earth stops dead on "In an instant"
+const seg = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
 const clock = (v) => (v < 0 ? 'NOW' : v < 60 ? `SECOND ${Math.floor(v)}` : v < 3600 ? `MINUTE ${Math.floor(v / 60)}` : v < 86400 ? `HOUR ${Math.floor(v / 3600)}` : v < 3.156e7 ? `DAY ${Math.floor(v / 86400)}` : `YEAR ${Math.floor(v / 3.156e7)}`);
 
 export default {
@@ -14,6 +15,8 @@ export default {
     clock,
     even: true,
     spin: (T) => 1.15 + 0.25 * Math.min(T, STOP), // a fast, visible turn, then none
+    fling: { t: STOP, dur: 11, count: 900 }, // loose things keep going east when the ground stops
+    oceans: (T) => seg(T, 50.5, 57.5), // the seas drain to the poles during the last stop
     title: { year: 'WHAT IF?', t0: -INTRO + 0.6, t1: -0.3, line: ['EARTH STOPPED SPINNING', 'IN AN INSTANT'] },
     stops: [
       { year: -1, big: '1,670', tick: 'NOW', t0: 0, t1: 8, name: 'EARTH', line: ['KM/H: HOW FAST', 'THE EQUATOR SPINS'] },
@@ -33,8 +36,8 @@ export default {
       { t: 31, p: add(EARTH, [-30, 10, -34]), q: EARTH },
       { t: 37.5, p: add(EARTH, [-40, 8, 20]), q: EARTH }, // the side that keeps the Sun
       { t: 43, p: add(EARTH, [10, 10, 44]), q: EARTH }, // the line between day and night
-      { t: 50, p: add(EARTH, [6, 46, 24]), q: EARTH }, // over the north pole
-      { t: 58.5, p: add(EARTH, [-20, 40, 28]), q: EARTH },
+      { t: 50, p: add(EARTH, [-38, -2, 14]), q: EARTH }, // the sunlit side, level with the equator: both poles in view
+      { t: 58.5, p: add(EARTH, [-38, 4, -14]), q: EARTH },
     ],
     sfx: [[-0.3, 'whoosh'], [0.0, 'ding'], [9, 'whoosh'], [13.9, 'ding'], [20, 'whoosh'], [25.4, 'ding'], [31, 'whoosh'], [37.4, 'ding'], [43, 'whoosh'], [49.9, 'ding']],
   }),
