@@ -1,7 +1,7 @@
 {
   "title": "What if? A solar storm like 1859's hit today",
   "theme": "./look.json",
-  "size": "16:9",
+  "size": "vertical",
   "voice": {
     "provider": "elevenlabs",
     "id": "cgSgspJ2msm6clMCkdW9",
