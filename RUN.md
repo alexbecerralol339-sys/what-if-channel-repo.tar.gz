@@ -9,7 +9,7 @@ A scheduled session follows these steps once a day. It starts in a fresh contain
    If `character_limit - character_count` is under 3000, stop: make nothing and report the balance.
 3. **Topic.** Take the first unchecked topic in `topics.md` → Backlog. If the backlog is empty, invent a "What if…?" topic
    that isn't in Done and that the format can show from space (Earth, Moon, Mars, Sun, satellites, city lights, a fleet, a blast).
-4. **Make it** with the skill, steps 1–9, in `videos/<slug>`: Jessica's voice, both sizes, `verify` passing on both.
+4. **Make it** with the skill, steps 1–9, in `videos/<slug>`: Jessica's voice, one vertical 9:16 video only (`size` is `vertical` in `video.json`; never render 16:9 or `--size`), `verify` passing.
    Run explainroo with `ELEVENLABS_API_KEY=proxy-injected NODE_USE_ENV_PROXY=1`.
    - Keep every stop's facts true, and phrase guesses as "could".
    - If the topic needs new drawing code, add it to the episode's `format.js` as an optional config (backward compatible),
@@ -19,7 +19,7 @@ A scheduled session follows these steps once a day. It starts in a fresh contain
 5. **Save.** Copy `scenes.js script.md video.json look.json format.js description.txt` to `episodes/<slug>/`.
    In `topics.md`, move the topic to Done as `- [x] <date> What if? <title> — \`episodes/<slug>\``.
    Commit ("Episode: <title>") and push to `main`.
-6. **Deliver.** Send `out/video.mp4` and `out/video-tiktok.mp4` with SendUserFile (status proactive), then a short report:
+6. **Deliver.** Send `out/video.mp4` with SendUserFile (status proactive), then a short report:
    the topic, the stops, ElevenLabs characters used and left, any `verify` warnings with times, new drawing code if any,
    and that nobody has listened to it yet.
 

@@ -1,6 +1,6 @@
 ---
 name: what-if-channel-video
-description: Make a video for the "What if?" channel with explainroo - a one-shot camera flight past Earth, the Moon, Mars and the Sun, drawn from real planet maps in dark blue and gold, narrated as "What if...?" questions, delivered as a 16:9 video and a vertical TikTok cut. Use when the user asks for a new channel video, a "what if" video, a future/space explainer in the channel's style, or another episode like "What if? The next 30 years".
+description: Make a video for the "What if?" channel with explainroo - a one-shot camera flight past Earth, the Moon, Mars and the Sun, drawn from real planet maps in dark blue and gold, narrated as "What if...?" questions, delivered as one vertical 9:16 video for TikTok, Shorts and Reels. Use when the user asks for a new channel video, a "what if" video, a future/space explainer in the channel's style, or another episode like "What if? The next 30 years".
 ---
 
 # What if? channel video
@@ -31,13 +31,13 @@ Every episode is one unbroken camera flight with a "What if…?" question at eac
 6. **Timing.** Run `voice`, then `words`. Move `[pause n]` (at most 10 s; chain two) until each stop's first line lands within 0.6 s of `intro + t0`. Pause changes cost no characters, but reworded sentences do.
 7. **Check and look.**
    - Run `check`, then `sheet --times` at every stop and between stops.
-   - Do the same with `--size tiktok`.
+   - The project's `size` is `vertical` (1080x1920, clear of the apps' buttons). Make only this one cut: no 16:9, no `--size`.
    - Fix text over a planet's center and cut-off labels.
    - Ignore "picture doesn't change" hints.
-8. **Render both.** `render` and `render --size tiktok`, then `verify` each; both must say `passed`. Files: `out/video.mp4`, `out/video-tiktok.mp4`, plus `.srt`/`.vtt` and covers.
-9. **Report.** Send both videos. Say what each costs in ElevenLabs characters, any `verify` warnings with their times, and that you didn't listen to the result.
-10. **YouTube (only when the user asks to upload).** Write `description.txt` in the project: the hook, a chapter line per stop (`8:20 The flash reaches Earth`), the facts' hedges, the map credits from `assets/maps/CREDITS.txt`, "Narration: AI voice (ElevenLabs).", and a few hashtags. Then `node <this skill>/scripts/youtube-upload.mjs videos/<slug>` for the 16:9 cut and `… --short` for the vertical cut as a Short. Run `--dry-run` first and show the user the title and description.
-   - It always uploads as **private**, with captions (and the cover on the 16:9 cut). The user publishes in YouTube Studio. Never make it public from here.
+8. **Render.** `render`, then `verify`; it must say `passed`. Files: `out/video.mp4` (vertical), plus `.srt`/`.vtt` and the cover.
+9. **Report.** Send the video. Say what each costs in ElevenLabs characters, any `verify` warnings with their times, and that you didn't listen to the result.
+10. **YouTube (only when the user asks to upload).** Write `description.txt` in the project: the hook, a chapter line per stop (`8:20 The flash reaches Earth`), the facts' hedges, the map credits from `assets/maps/CREDITS.txt`, "Narration: AI voice (ElevenLabs).", and a few hashtags. Then `node <this skill>/scripts/youtube-upload.mjs videos/<slug>`: the vertical video becomes a Short. Run `--dry-run` first and show the user the title and description.
+   - It always uploads as **private**, with captions (YouTube can't take a Short's cover from the API; it only warns). The user publishes in YouTube Studio. Never make it public from here.
    - It writes `out/youtube.json` / `out/youtube-short.json` and refuses to upload that cut again without `--again`.
    - It runs on the user's computer, because sign-in opens a browser there. The one-time setup is a "Desktop app" OAuth client saved as `~/.config/what-if-channel/client_secret.json` (Google Cloud → enable YouTube Data API v3 → OAuth consent screen, with the user as test user → Credentials → OAuth client ID → Desktop app → download JSON). The sign-in is kept in `~/.config/what-if-channel/youtube-token.json`. While the Google app is in "Testing", it expires after 7 days and the script signs in again.
    - Each upload uses about 2,050 of the default 10,000 daily API quota units, so about 4 uploads a day.

@@ -1,7 +1,7 @@
 {
   "title": "What if?",
   "theme": "./look.json",
-  "size": "16:9",
+  "size": "vertical",
   "voice": "af_heart",
   "music": {
     "src": "assets/pad66.wav",

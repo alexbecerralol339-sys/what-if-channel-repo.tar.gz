@@ -24,7 +24,7 @@ Times are story seconds: 0 is the first stop, the intro runs from `-intro` to 0.
 One scene `flight` with `min` = the whole length, `lead=0.5`, `hold=0`, `transition=cut`. Each stop's line starts as its year rises. Fill the flights between stops with short lines so the voice never stops for more than about 3 s. Write years as `{2032|twenty thirty-two}`. Time the lines with `[pause n]` (at most 10 s each; chain two for more). After `voice`, run `words` and move pauses until each stop's first word lands within 0.6 s of `intro + t0`.
 
 ## Check
-`check`, then `sheet --times ...` at every stop and between them, in 16:9 and with `--size tiktok`. Look for text over the planet's centre, cut-off labels and leaders. Ignore "picture doesn't change" hints: the camera never stops, but the check can't see that.
+`check`, then `sheet --times ...` at every stop and between them, in the project's one size, `vertical`. Look for text over the planet's centre, cut-off labels and leaders. Ignore "picture doesn't change" hints: the camera never stops, but the check can't see that.
 
 ## Rules
 - Keep the two colors. Hatched type uses the pattern fill in format.js; do not use destination-in masks.
