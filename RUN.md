@@ -11,6 +11,7 @@ A scheduled session follows these steps once a day. It starts in a fresh contain
    that isn't in Done and that the format can show from space (Earth, Moon, Mars, Sun, satellites, city lights, a fleet, a blast).
 4. **Make it** with the skill, steps 1–9, in `videos/<slug>`: Jessica's voice, one vertical 9:16 video only (`size` is `vertical` in `video.json`; never render 16:9 or `--size`), `verify` passing.
    Run explainroo with `ELEVENLABS_API_KEY=proxy-injected NODE_USE_ENV_PROXY=1`.
+   Before `render`, run `node ~/.claude/skills/what-if-channel-video/scripts/fix-audio.mjs videos/<slug>` (skill step 8) so there are no cuts between Jessica's lines.
    - Keep every stop's facts true, and phrase guesses as "could".
    - If the topic needs new drawing code, add it to the episode's `format.js` as an optional config (backward compatible),
      then copy that `format.js` to `skill/format/` and add one line about it to `skill/format/guide.md`.

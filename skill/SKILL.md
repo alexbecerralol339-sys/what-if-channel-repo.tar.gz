@@ -34,7 +34,7 @@ Every episode is one unbroken camera flight with a "What if…?" question at eac
    - The project's `size` is `vertical` (1080x1920, clear of the apps' buttons). Make only this one cut: no 16:9, no `--size`.
    - Fix text over a planet's center and cut-off labels.
    - Ignore "picture doesn't change" hints.
-8. **Render.** `render`, then `verify`; it must say `passed`. Files: `out/video.mp4` (vertical), plus `.srt`/`.vtt` and the cover.
+8. **Fix the audio, then render.** Run `node <this skill>/scripts/fix-audio.mjs videos/<slug>` after `check`, and again after any later `voice` (voice rewrites the narration). It removes the clicks ElevenLabs leaves at some sentence ends, fades every sentence join, and extends the music bed with a crossfade when the video is longer than 66 s (it points `video.json` at `assets/music-bed.wav`). Mention its "removed an end click" lines in the report. It must exit 0. Then `render`, then `verify`; it must say `passed`. Files: `out/video.mp4` (vertical), plus `.srt`/`.vtt` and the cover.
 9. **Report.** Send the video. Say what each costs in ElevenLabs characters, any `verify` warnings with their times, and that you didn't listen to the result.
 10. **YouTube (only when the user asks to upload).** Write `description.txt` in the project: the hook, a chapter line per stop (`8:20 The flash reaches Earth`), the facts' hedges, the map credits from `assets/maps/CREDITS.txt`, "Narration: AI voice (ElevenLabs).", and a few hashtags. Then `node <this skill>/scripts/youtube-upload.mjs videos/<slug>`: the vertical video becomes a Short. Run `--dry-run` first and show the user the title and description.
    - It always uploads as **private**, with captions (YouTube can't take a Short's cover from the API; it only warns). The user publishes in YouTube Studio. Never make it public from here.
@@ -46,6 +46,7 @@ Every episode is one unbroken camera flight with a "What if…?" question at eac
 ## Pitfalls already solved (don't undo)
 - Hatched text uses a pattern fill. `destination-in` masks come out empty in explainroo's renderer.
 - Use the static Geist weights in `assets/fonts`; the variable font draws stray lines.
-- The music bed `pad66.wav` fits a 66 s video. For another length, trim or extend it, or set `"loop": true` in `music`.
+- The music bed `pad66.wav` fits a 66 s video. Never loop it: it fades in from silence, so a loop drops the music out mid-video. `fix-audio.mjs` extends it for longer videos.
+- explainroo joins paid sentences with hard edges. Always run `fix-audio.mjs` before `render`, or the video has audible cuts between Jessica's lines.
 - `"end": 0` keeps the length exact; `"camera": "still"` stops explainroo's camera from fighting the flight.
 - The Mars map (Planet Pixel Emporium) needs a terms check before commercial use; credits are in `assets/maps/CREDITS.txt`.

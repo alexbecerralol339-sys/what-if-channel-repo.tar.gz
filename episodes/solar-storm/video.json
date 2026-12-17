@@ -8,7 +8,7 @@
     "model": "eleven_multilingual_v2"
   },
   "music": {
-    "src": "assets/pad66.wav",
+    "src": "assets/music-bed.wav",
     "volume": 0.35,
     "credit": "Original ambient loop made for the what-if-flight format",
     "loop": true
