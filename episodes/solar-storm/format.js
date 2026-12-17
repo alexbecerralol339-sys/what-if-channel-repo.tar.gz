@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -154,16 +154,25 @@ const behind = (pr, body) => body && body.Rs && pr.z > body.z && Math.hypot(pr.x
 
 // ---- shading from the maps --------------------------------------------------
 const toSun = (C) => norm(sub(SUN, C));
-const earthSpin = (T) => 1.15 + T * 0.03;
+// cfg.spin(T) = Earth's turn in radians at story time T (default: a slow steady turn)
+const earthSpin = (T) => (SPIN ? SPIN(T) : 1.15 + T * 0.03);
 function shadeEarth(T) {
   const Ld = toSun(EARTH), a = earthSpin(T);
   return (N) => {
     const b = rotY(N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
-    const day = clamp((sample(MAPS.day, lon, lat) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
+    const day = clamp((oceansTo(sample(MAPS.day, lon, lat), lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
     const night = sample(MAPS.night, lon, lat) * clamp((0.12 - lam) * 5, 0, 1) * cityOn(lon, lat, T);
     const v = Math.max(day * 0.85 * (1 + 0.8 * FX.lit(EARTH)), night * 1.15);
     return lerp(v, 0.5, FX.burn); // after the blast: the map is gone
   };
+}
+// cfg.oceans(T) = 0..1: the seas drain to the poles. Land (map value ~0.5) spreads from the
+// equator to 38 degrees, ocean (~0.14) floods from the poles down to 42 degrees, 5-degree soft edges.
+function oceansTo(m, lat, T) {
+  const p = OCEANS ? clamp(OCEANS(T), 0, 1) : 0;
+  if (p <= 0) return m;
+  const a = Math.abs(lat) / RAD, land = 1 - seg(a, p * 38 - 5, p * 38), sea = seg(a, 90 - p * 48, 95 - p * 48);
+  return lerp(lerp(m, Math.max(m, 0.5), land), Math.min(m, 0.14), sea);
 }
 // cfg.lights(T) = share of the night lights that are on (0..1). Cells of about 3 degrees switch
 // on or off whole, in a fixed random order, so cities go dark and come back one at a time.
@@ -177,12 +186,12 @@ function shadeSun(T) {
   return (N, mu) => {
     const b = rotY(N, -T * 0.05), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1));
     const gran = 0.5 + 0.5 * Math.sin(lon * 90 + Math.sin(lat * 70 + T * 0.6) * 1.5) * Math.sin(lat * 85 + Math.cos(lon * 60 - T * 0.4) * 1.5);
-    return Math.max((0.3 + 0.7 * mu) * (0.88 + 0.12 * gran), FX.flash, FX.core); // limb darkening times granulation (procedural); white-hot when it blows
+    return Math.max((0.3 + 0.7 * mu) * (0.88 + 0.12 * gran), FX.flash, FX.core, flareFlash(T)); // limb darkening times granulation (procedural); white-hot when it blows
   };
 }
 
 // ---- things around the planets ------------------------------------------------
-let SATS = null, STARS = null, MIRRORS = null;
+let SATS = null, STARS = null, MIRRORS = null, FLUNG = null, CME = null;
 function setup(s) {
   if (SATS) return;
   SATS = Array.from({ length: 2600 }, (_, i) => {
@@ -197,6 +206,16 @@ function setup(s) {
       return { d: i % 2 ? u : norm(add(aim, mul(u, 0.035 * s.rand(i + 43)))), j: s.rand(i + 44) };
     });
   }
+  // cfg.fling = { t, dur }: when the spin stops, loose things keep going east, fastest at the equator
+  if (FLING) FLUNG = Array.from({ length: FLING.count || 1400 }, (_, i) => {
+    const lat = Math.asin((s.rand(i + 61) * 2 - 1) * 0.85), lon = s.rand(i + 62) * TAU;
+    return { b: [Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)], v: Math.cos(lat) * (3 + 3 * s.rand(i + 63)), go: s.rand(i + 64) * 1.5 };
+  });
+  // cfg.storm: particles of the storm cloud, a cap of a widening bubble
+  if (STORM) CME = Array.from({ length: STORM.count || 1100 }, (_, i) => {
+    const z = s.rand(i + 71) * 2 - 1, q = s.rand(i + 72) * TAU, k = Math.sqrt(1 - z * z);
+    return { u: [k * Math.cos(q), z, k * Math.sin(q)], j: s.rand(i + 73) };
+  });
   if (FLEET) SHIPS = Array.from({ length: FLEET.ships || 90 }, (_, i) => {
     const a = s.rand(i + 51) * TAU, rr = 0.55 + 0.45 * s.rand(i + 52);
     return { off: [Math.cos(a) * rr, (s.rand(i + 53) - 0.5) * 0.3, Math.sin(a) * rr], spin: 0.12 + 0.1 * s.rand(i + 54) };
@@ -208,6 +227,83 @@ function setup(s) {
 }
 const orbitPos = (C, o, T) => { const a = o.ph + o.w * T; return add(C, rotY(rotX([Math.cos(a) * o.r, 0, Math.sin(a) * o.r], o.inc), o.node)); };
 
+// ---- storm: cfg.storm = { flare, hit, aurora } -----------------------------------
+// flare: story time loops erupt on the Sun (with a short flash); hit: when the cloud from that
+// flare reaches Earth; aurora(T) = 0..1: auroral curtains on the night side, from 70 degrees
+// latitude (0) down to 20 degrees (1, the tropics, as in 1859).
+const flareSite = () => norm(add(norm(sub(EARTH, SUN)), [0.2, -1.5, -0.5])); // on the Sun's lower limb as the first stop sees it
+const flareFlash = (T) => (STORM ? 0.9 * seg(T, STORM.flare, STORM.flare + 0.2) * (1 - seg(T, STORM.flare + 0.8, STORM.flare + 2.2)) : 0);
+function flareLoops(cam, T) {
+  if (!STORM) return;
+  const grow = expOut(seg(T, STORM.flare, STORM.flare + 2.5)) * (1 - seg(T, STORM.flare + 9, STORM.flare + 12));
+  if (grow <= 0) return;
+  const site = flareSite(), side = norm(cross(site, [0, 0, 1])), up = cross(side, site), sun = project(cam, SUN);
+  const sunDisk = sun && { ...sun, Rs: R.sun * sun.s };
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI, w = 0.06 + 0.02 * (k % 3), ax = add(mul(side, Math.cos(a)), mul(up, Math.sin(a)));
+    const A = norm(add(site, mul(ax, w))), B = norm(add(site, mul(ax, -w))), h = R.sun * (0.3 + 0.1 * (k % 4)) * grow;
+    let run = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = i / 24, d = norm(add(mul(A, 1 - t), mul(B, t))), X = add(SUN, mul(d, R.sun + h * Math.sin(Math.PI * t)));
+      const pr = project(cam, X), hidden = !pr || (dot(d, norm(sub(cam.p, SUN))) < 0 && behind(pr, sunDisk));
+      if (hidden) { if (run.length > 1) line(run, { w: 2.4 }); run = []; } else run.push([pr.x, pr.y]);
+    }
+    if (run.length > 1) line(run, { w: 2.4 });
+  }
+}
+function cloud(cam, T) { // a stream of particles along the Sun-Earth line; its front reaches Earth at hit
+  if (!STORM || T < STORM.flare) return;
+  const from = add(SUN, mul(flareSite(), R.sun)), dir = norm(sub(EARTH, from)), D = dist(from, EARTH), TRAIL = 260;
+  // fast across space, then the last 120 units at 25 a second so the arrival stays on screen; it reaches Earth at hit
+  const slow = 120 / 25, T1 = STORM.hit - slow;
+  const head = T < T1 ? (D - 120) * (T - STORM.flare) / (T1 - STORM.flare) : D - 25 * (STORM.hit - T);
+  if (head > D + TRAIL + 60) return;
+  const e1 = norm(cross(dir, [0, 1, 0])), e2 = cross(e1, dir);
+  const pe = project(cam, EARTH), earth = pe && { ...pe, Rs: R.earth * pe.s };
+  g.strokeStyle = GOLD;
+  for (const o of CME) {
+    const along = head - TRAIL * o.j * o.j; // denser at the front
+    if (along < 0) continue;
+    const wide = 6 + 14 * Math.min(1, along / D), q = o.u[0] * 50 + o.u[2] * 7, rho = Math.sqrt(Math.abs(o.u[1]));
+    const X = add(add(from, mul(dir, along)), add(mul(e1, Math.cos(q) * rho * wide), mul(e2, Math.sin(q) * rho * wide)));
+    const pr = project(cam, X);
+    if (!onScreen(pr, 10) || (earth && pr.z > earth.z && behind(pr, earth))) continue;
+    const tail = project(cam, add(X, mul(dir, -5)));
+    if (!tail) continue;
+    g.globalAlpha = 0.6 * (1 - seg(along, D + 30, D + 70)); g.lineWidth = clamp(pr.s * 0.08, 1, 2.2);
+    g.beginPath(); g.moveTo(tail.x, tail.y); g.lineTo(pr.x, pr.y); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+function aurora(cam, T) {
+  const a = STORM && STORM.aurora ? clamp(STORM.aurora(T), 0, 1) : 0;
+  if (a <= 0) return;
+  const lat = (70 - 50 * a) * RAD, toCam = norm(sub(cam.p, EARTH)), Ld = toSun(EARTH);
+  for (const hemi of [1, -1]) for (let i = 0; i < 220; i++) {
+    const lon = (i / 220) * TAU, N = [Math.cos(lat) * Math.sin(lon), hemi * Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+    if (dot(N, toCam) < 0.08 || dot(N, Ld) > 0.05) continue; // seen only on the night side
+    const flick = 0.5 + 0.5 * Math.sin(lon * 9 + T * 2.3 + hemi), top = 1.015 + 0.025 * flick;
+    const p0 = project(cam, add(EARTH, mul(N, R.earth * 1.005))), p1 = project(cam, add(EARTH, mul(N, R.earth * top)));
+    if (!p0 || !p1) continue;
+    line([[p0.x, p0.y], [p1.x, p1.y]], { w: clamp(p0.s * 0.12, 1, 2.6), color: PALE, alpha: Math.min(1, a * 4) * (0.45 + 0.55 * flick), core: false });
+  }
+}
+function flung(cam, T, earth, front) {
+  if (!FLING) return;
+  const a = earthSpin(FLING.t), dur = FLING.dur || 8;
+  for (const o of FLUNG) {
+    const tau = T - FLING.t - o.go;
+    if (tau <= 0 || tau > dur) continue;
+    const N = rotY(o.b, a), E = norm(sub(rotY(o.b, a + 0.01), N)); // the way the ground was moving
+    const at = (u) => project(cam, add(EARTH, add(mul(N, R.earth * 1.01), mul(E, o.v * Math.max(0, u)))));
+    const p1 = at(tau), p0 = at(tau - 0.3);
+    if (!p1 || !p0 || !onScreen(p1, 20)) continue;
+    const isFront = !earth || p1.z <= earth.z;
+    if (isFront !== front || behind(p1, earth)) continue;
+    line([[p0.x, p0.y], [p1.x, p1.y]], { w: clamp(p1.s * 0.12, 1.2, 3), alpha: 0.9 * (1 - seg(tau, dur - 2, dur)), core: false });
+    const k = clamp(p1.s * 0.25, 1.5, 5); g.globalAlpha = 0.9 * (1 - seg(tau, dur - 2, dur)); g.fillStyle = PALE; g.fillRect(p1.x - k / 2, p1.y - k, k, k * 1.6); g.globalAlpha = 1; // a building
+  }
+}
 function satellites(cam, T, earth, front) {
   g.fillStyle = GOLD;
   for (const o of SATS) {
@@ -471,13 +567,13 @@ function frame(s, ctx, T) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = BLUE; g.fillRect(0, 0, W, H);
   grid(); stars(cam);
   const groups = [
-    { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); mirrors(cam, T, sun, true); shells(cam); } },
+    { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); flareLoops(cam, T); mirrors(cam, T, sun, true); shells(cam); } },
     { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS)); const c = marsCities(cam, T); cityLabels(c, T); } },
     { C: MOON, draw: () => { sphere(cam, MOON, R.moon, shadeRock(MAPS.moon, MOON)); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
-    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); satellites(cam, T, e, true); if (e) ring(cam, T, e, true); } },
+    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); aurora(cam, T); satellites(cam, T, e, true); flung(cam, T, e, true); if (e) ring(cam, T, e, true); } },
   ];
   groups.map((o) => ({ ...o, z: dot(sub(o.C, cam.p), cam.f) })).sort((a, b) => b.z - a.z).forEach((o) => o.draw());
-  debris(cam); crossings(cam, T); fleet(cam, T);
+  debris(cam); cloud(cam, T); crossings(cam, T); fleet(cam, T);
   overlay(T);
   ctx.drawImage(L, 0, 0);
 }
@@ -494,7 +590,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];

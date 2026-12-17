@@ -15,6 +15,8 @@ export default {
     even: true,
     // the storm cloud hits at 26.7: some satellites drop out, and not all come back
     satsOn: (T) => 1 - 0.45 * seg(T, 27.2, 30.7) + 0.3 * seg(T, 60, 66),
+    // the flare at 0, its cloud hits Earth at 26.7; auroras spread toward the tropics by the last stop
+    storm: { flare: 0, hit: 26.7, aurora: (T) => 0.3 * seg(T, 26.7, 30) + 0.3 * seg(T, 42.4, 46) + 0.4 * seg(T, 61.5, 65) },
     // night falls at 42.4: part of the grid fails, then comes back slowly
     lights: (T) => 1 - 0.6 * seg(T, 43.5, 46.5) + 0.5 * seg(T, 60, 66),
     title: { year: 'WHAT IF?', t0: -INTRO + 0.6, t1: -0.3, line: ["A SOLAR STORM LIKE 1859'S", 'HIT US TODAY'] },
@@ -33,8 +35,8 @@ export default {
       { t: 11, p: [-1500, -190, 250], q: EARTH, v: [883, 147, -88] }, // riding out toward Earth
       { t: 14.2, p: add(EARTH, [-36, 8, 20]), q: EARTH }, // day side
       { t: 20, p: add(EARTH, [-24, 16, 38]), q: EARTH },
-      { t: 26.7, p: add(EARTH, [30, 10, 50]), q: EARTH },
-      { t: 36, p: add(EARTH, [44, 14, -28]), q: EARTH },
+      { t: 26.7, p: add(EARTH, [-6, 10, 58]), q: EARTH }, // side on: the storm cloud sweeps in from the left
+      { t: 36, p: add(EARTH, [40, 14, 34]), q: EARTH },
       { t: 42.4, p: add(EARTH, [38, 6, 14]), q: EARTH }, // night side
       { t: 50, p: add(EARTH, [34, 10, -24]), q: EARTH },
       { t: 58.5, p: add(EARTH, [44, 18, 30]), q: EARTH },
