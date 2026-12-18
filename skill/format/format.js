@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -160,7 +160,7 @@ function shadeEarth(T) {
   const Ld = toSun(EARTH), a = earthSpin(T);
   return (N) => {
     const b = rotY(N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
-    const day = clamp((oceansTo(sample(MAPS.day, lon, lat), lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
+    const day = clamp((dryTo(oceansTo(sample(MAPS.day, lon, lat), lat, T), lon, lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
     const night = sample(MAPS.night, lon, lat) * clamp((0.12 - lam) * 5, 0, 1) * cityOn(lon, lat, T);
     const v = Math.max(day * 0.85 * (1 + 0.8 * FX.lit(EARTH)), night * 1.15);
     return lerp(v, 0.5, FX.burn); // after the blast: the map is gone
@@ -173,6 +173,18 @@ function oceansTo(m, lat, T) {
   if (p <= 0) return m;
   const a = Math.abs(lat) / RAD, land = 1 - seg(a, p * 38 - 5, p * 38), sea = seg(a, 90 - p * 48, 95 - p * 48);
   return lerp(lerp(m, Math.max(m, 0.5), land), Math.min(m, 0.14), sea);
+}
+// cfg.dry(T) = 0..1: the oceans drain away. Water near the coasts goes first, deep basins last; the
+// seabed shows as ridges and trenches (procedural: the map has no depths), darker where it is deeper.
+const isSea = (m) => (m < 0.25 ? 1 : 0);
+function dryTo(m, lon, lat, T) {
+  const p = DRY ? clamp(DRY(T), 0, 1) : 0;
+  if (p <= 0 || !isSea(m)) return m;
+  let land = 0;
+  for (const [dl, dp] of [[3, 0], [-3, 0], [0, 3], [0, -3], [8, 0], [-8, 0], [0, 8], [0, -8]]) land = Math.max(land, (1 - isSea(sample(MAPS.day, lon + (dl * RAD) / Math.max(0.2, Math.cos(lat)), clamp(lat + dp * RAD, -1.55, 1.55)))) * (Math.abs(dl + dp) > 5 ? 0.6 : 1));
+  const ridge = 0.5 + 0.18 * Math.sin(lon * 5 + 2 * Math.sin(lat * 3)) + 0.17 * Math.sin(lat * 11 + 3 * Math.sin(lon * 2)) + 0.15 * Math.sin(lon * 19 + lat * 13 + 2 * Math.sin(lon * 7));
+  const depth = clamp(0.6 * (1 - land) + 0.4 * ridge, 0, 1);
+  return lerp(m, 0.27 + 0.2 * (1 - depth), clamp((p * 1.15 - depth) * 6, 0, 1)); // seabed stays darker than land
 }
 // cfg.lights(T) = share of the night lights that are on (0..1). Cells of about 3 degrees switch
 // on or off whole, in a fixed random order, so cities go dark and come back one at a time.
@@ -590,7 +602,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];

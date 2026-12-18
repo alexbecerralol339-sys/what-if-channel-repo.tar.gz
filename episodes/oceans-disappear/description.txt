@@ -1,0 +1,21 @@
+What if every ocean on Earth simply drained away? We watch the coasts creep outward and the seafloor appear, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – Oceans cover about 71% of Earth
+0:20 Day 1 – The coasts creep outward
+0:31 Month 6 – The deepest trench could hide Everest
+0:43 Year 1 – Rain could almost stop
+0:56 Years – About half our oxygen comes from the sea
+
+The facts:
+- Oceans cover about 71% of Earth's surface and hold about 97% of its water.
+- The average ocean depth is about 3.7 km. The Mariana Trench is about 11 km deep, more than 2 km deeper than Mount Everest is tall (8.85 km).
+- Most of the water that falls as rain evaporates from the oceans.
+- Ocean plankton make roughly half of the oxygen produced on Earth; estimates vary.
+Oceans can't actually vanish like this. Everything after "Day 1" is a possibility, not a prediction. The seafloor shown is illustrative, not a real depth map. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Oceans #Earth #Science #Shorts
