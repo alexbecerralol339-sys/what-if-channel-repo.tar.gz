@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -203,7 +203,7 @@ function shadeSun(T) {
 }
 
 // ---- things around the planets ------------------------------------------------
-let SATS = null, STARS = null, MIRRORS = null, FLUNG = null, CME = null;
+let SATS = null, STARS = null, MIRRORS = null, FLUNG = null, CME = null, SHARDS = null;
 function setup(s) {
   if (SATS) return;
   SATS = Array.from({ length: 2600 }, (_, i) => {
@@ -227,6 +227,11 @@ function setup(s) {
   if (STORM) CME = Array.from({ length: STORM.count || 1100 }, (_, i) => {
     const z = s.rand(i + 71) * 2 - 1, q = s.rand(i + 72) * TAU, k = Math.sqrt(1 - z * z);
     return { u: [k * Math.cos(q), z, k * Math.sin(q)], j: s.rand(i + 73) };
+  });
+  // cfg.moonfall: the pieces of the Moon after it breaks up
+  if (MOONFALL) SHARDS = Array.from({ length: MOONFALL.pieces || 1600 }, (_, i) => {
+    const z = s.rand(i + 81) * 2 - 1, q = s.rand(i + 82) * TAU, k = Math.sqrt(1 - z * z), d = Math.cbrt(s.rand(i + 83)) * R.moon;
+    return { off: [k * Math.cos(q) * d, z * d, k * Math.sin(q) * d], w: (s.rand(i + 84) - 0.5) * 0.7, falls: s.rand(i + 85) < 0.6, when: s.rand(i + 86) };
   });
   if (FLEET) SHIPS = Array.from({ length: FLEET.ships || 90 }, (_, i) => {
     const a = s.rand(i + 51) * TAU, rr = 0.55 + 0.45 * s.rand(i + 52);
@@ -298,6 +303,37 @@ function aurora(cam, T) {
     const p0 = project(cam, add(EARTH, mul(N, R.earth * 1.005))), p1 = project(cam, add(EARTH, mul(N, R.earth * top)));
     if (!p0 || !p1) continue;
     line([[p0.x, p0.y], [p1.x, p1.y]], { w: clamp(p0.s * 0.12, 1, 2.6), color: PALE, alpha: Math.min(1, a * 4) * (0.45 + 0.55 * flick), core: false });
+  }
+}
+// ---- moonfall: cfg.moonfall = { start, breakup, r, rain: [t0, t1] } ------------------
+// The Moon spirals in from its orbit, from story time start, to radius r (the Roche limit), reached
+// at breakup. There it is torn apart: the pieces keep orbiting at slightly different speeds and
+// shear into a ring; from rain[0] to rain[1] most of them spiral down into Earth as streaks.
+const MF0 = { r: Math.hypot(MOON[0], MOON[2]), a: Math.atan2(MOON[2], MOON[0]) };
+function moonPos(T) {
+  if (!MOONFALL) return MOON;
+  const p = seg(T, MOONFALL.start, MOONFALL.breakup), r = lerp(MF0.r, MOONFALL.r, p * p);
+  const a = MF0.a + 0.05 * Math.min(T, MOONFALL.breakup) - 0.5 * p * p; // speeds up as it falls in
+  return [Math.cos(a) * r, MOON[1] * (r / MF0.r), Math.sin(a) * r];
+}
+const moonSize = (T) => (MOONFALL ? 1 - seg(T, MOONFALL.breakup, MOONFALL.breakup + 1.2) : 1);
+function shards(cam, T, earth, front) {
+  if (!MOONFALL || T < MOONFALL.breakup) return;
+  const tb = MOONFALL.breakup, c = moonPos(tb), a0 = Math.atan2(c[2], c[0]), [r0, r1] = MOONFALL.rain || [NEVER, NEVER];
+  const at = (o, t) => {
+    const dt = t - tb, a = a0 - (0.12 + o.w) * dt, flat = 1 - 0.8 * seg(t, tb, tb + 10);
+    let r = MOONFALL.r + o.off[0] * Math.max(0, 1 - dt / 3);
+    if (o.falls) r = lerp(r, R.earth, seg(t, lerp(r0, r1, o.when), lerp(r0, r1, o.when) + 2.5) ** 2);
+    return add(EARTH, [Math.cos(a) * r + o.off[2] * flat * 0.3, (c[1] + o.off[1]) * flat, Math.sin(a) * r]);
+  };
+  for (const o of SHARDS) {
+    const X = at(o, T), pr = project(cam, X);
+    if (!onScreen(pr, 20) || dist(X, EARTH) < R.earth * 1.02) continue;
+    const isFront = !earth || pr.z <= earth.z;
+    if (isFront !== front || behind(pr, earth)) continue;
+    const falling = o.falls && T > lerp(r0, r1, o.when);
+    if (falling) { const q = project(cam, at(o, T - 0.25)); if (q) line([[q.x, q.y], [pr.x, pr.y]], { w: clamp(pr.s * 0.12, 1.2, 3), color: PALE, core: false }); }
+    else { const k = clamp(pr.s * 0.3, 1.2, 4.5); g.fillStyle = GOLD; g.fillRect(pr.x - k / 2, pr.y - k / 2, k, k); }
   }
 }
 function flung(cam, T, earth, front) {
@@ -581,8 +617,8 @@ function frame(s, ctx, T) {
   const groups = [
     { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); flareLoops(cam, T); mirrors(cam, T, sun, true); shells(cam); } },
     { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS)); const c = marsCities(cam, T); cityLabels(c, T); } },
-    { C: MOON, draw: () => { sphere(cam, MOON, R.moon, shadeRock(MAPS.moon, MOON)); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
-    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); aurora(cam, T); satellites(cam, T, e, true); flung(cam, T, e, true); if (e) ring(cam, T, e, true); } },
+    { C: moonPos(T), draw: () => { const m = moonPos(T); if (moonSize(T) > 0) sphere(cam, m, R.moon * moonSize(T), shadeRock(MAPS.moon, m)); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
+    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); shards(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); aurora(cam, T); satellites(cam, T, e, true); flung(cam, T, e, true); shards(cam, T, e, true); if (e) ring(cam, T, e, true); } },
   ];
   groups.map((o) => ({ ...o, z: dot(sub(o.C, cam.p), cam.f) })).sort((a, b) => b.z - a.z).forEach((o) => o.draw());
   debris(cam); cloud(cam, T); crossings(cam, T); fleet(cam, T);
@@ -602,7 +638,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];

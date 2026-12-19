@@ -1,0 +1,20 @@
+What if the Moon started falling toward Earth? We follow it in one unbroken shot: closer, torn apart, a ring around Earth, and a rain of rock.
+
+0:00 What if?
+0:06 Now – The Moon is about 384,400 km away
+0:20 Closer – Tides could flood the coasts
+0:31 18,000 km – Earth's pull could tear it apart
+0:43 Ring – The pieces could circle Earth as a ring
+0:56 Impact – Many pieces could rain down on Earth
+
+The facts:
+- The Moon's average distance is about 384,400 km, and it is moving away from Earth by about 3.8 cm a year (measured by laser ranging).
+- Tides come from the difference in the Moon's pull across Earth; that difference grows quickly as the Moon gets closer.
+- Inside the Roche limit, tidal forces can pull a moon apart. For the Moon it is roughly 18,000 km if it behaved like a fluid, and closer for a rigid body; the exact distance depends on how strong it is.
+Nothing known could make the Moon fall like this. Everything after "Now" is a possibility, not a prediction, and the timing is compressed. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Moon #Space #Science #Shorts

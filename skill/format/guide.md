@@ -20,6 +20,7 @@ Times are story seconds: 0 is the first stop, the intro runs from `-intro` to 0.
   - `spin: (T) => radians` Earth's turn; `fling: { t, dur }` debris flung east; `oceans: (T) => 0..1` seas drain to the poles ("Earth stopped spinning").
   - `storm: { flare, hit, aurora: (T) => 0..1 }` flare loops, a cloud reaching Earth at `hit`, auroras toward the tropics ("solar storm").
   - `dry: (T) => 0..1` the oceans drain away, coasts first, showing the seabed ("oceans disappeared").
+  - `moonfall: { start, breakup, r, rain: [t0, t1] }` the Moon spirals in, breaks up at radius `r` into a ring, pieces rain down ("Moon crashed").
   - `nova: { t, light: [[t, BODY], …], blast: [t, BODY] }` the Sun explodes ("Sun exploded").
 - `keys`: the camera. `{ t, p, q, v }`: where it is, what it looks at, its speed. Without `v` it stops there. Place it from the bodies: `add(MOON, [-10, 3, 6])`. Earth radius 10, Moon 2.7, Mars 5.3, Sun 110. Give each stop a key at `t0` and `t1`; a fly-by key with `v` keeps it moving.
 - `sfx`: `[time, name]` in story seconds: ding, whoosh, rise, click.
