@@ -1,0 +1,22 @@
+What if every satellite fell out of the sky at once? We watch them burn up like shooting stars, and find out what we'd lose, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – More than 10,000 working satellites circle Earth
+0:20 Hour 0 – Most would burn up in the air
+0:31 Hour 1 – No GPS: maps, planes and bank clocks could fail
+0:43 Day 1 – Weather forecasts could get worse
+0:56 Week 1 – Most internet traffic runs on undersea cables
+
+The facts:
+- More than 10,000 working satellites orbit Earth (the count grows every month).
+- Most satellites burn up when they fall into the atmosphere; parts of the largest can reach the ground.
+- GPS satellites orbit about 20,000 km up. Besides navigation, networks, banks and power grids use their very precise time signals.
+- Weather satellites track storms over the oceans, where there are few other measurements.
+- Almost all data between continents travels through undersea cables, not satellites.
+Satellites can't all fall at once like this. Everything after "Now" is a possibility, not a prediction, and the timing is compressed. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Satellites #Space #GPS #Shorts

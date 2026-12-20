@@ -16,7 +16,7 @@ Times are story seconds: 0 is the first stop, the intro runs from `-intro` to 0.
 - Optional: `clock: (v) => text` for the top-right counter (default `YEAR n`); `even: true` spaces timeline stops equally.
 - Optional effects (details in format.js comments; T is story time):
   - `lights: (T) => 0..1` city lights on, one city at a time ("power went out").
-  - `fleet: { ships, path: [[t, point, spread], …] }` ship swarm; `satsOn: (T) => 0..1` satellites ("aliens invaded").
+  - `fleet: { ships, path: [[t, point, spread], …] }` ship swarm; `satsOn: (T) => 0..1` satellites ("aliens invaded"); `satsFall: { t0, t1 }` they all fall and burn up ("every satellite fell").
   - `spin: (T) => radians` Earth's turn; `fling: { t, dur }` debris flung east; `oceans: (T) => 0..1` seas drain to the poles ("Earth stopped spinning").
   - `storm: { flare, hit, aurora: (T) => 0..1 }` flare loops, a cloud reaching Earth at `hit`, auroras toward the tropics ("solar storm").
   - `dry: (T) => 0..1` the oceans drain away, coasts first, showing the seabed ("oceans disappeared").

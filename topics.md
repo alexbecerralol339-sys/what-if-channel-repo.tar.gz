@@ -14,9 +14,9 @@ When the backlog is empty, the run invents a new topic that isn't in **Done**.
 - [x] 2026-12-17 What if? Earth stopped spinning — `episodes/earth-stops-spinning`
 - [x] 2026-12-18 What if? The oceans disappeared — `episodes/oceans-disappear`
 - [x] 2026-12-19 What if? The Moon crashed into Earth — `episodes/moon-crash`
+- [x] 2026-12-20 What if? Every satellite fell at once — `episodes/satellites-fall`
 
 ## Backlog
-- [ ] What if every satellite fell at once?
 - [ ] What if the Moon disappeared?
 - [ ] What if Earth had rings?
 - [ ] What if we found life on Mars?

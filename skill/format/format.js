@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -356,10 +356,20 @@ function satellites(cam, T, earth, front) {
   g.fillStyle = GOLD;
   for (const o of SATS) {
     if (FX.burn > o.ph / TAU || (SATS_ON && SATS_ON(T) < o.ph / TAU)) continue;
-    const pr = project(cam, orbitPos(EARTH, o, T));
+    // cfg.satsFall = { t0, t1 }: every satellite spirals down and burns up, low orbits first, high (GPS) ones last
+    let seen = o, tail = null;
+    if (SATS_FALL) {
+      const start = lerp(SATS_FALL.t0, SATS_FALL.t1, 0.75 * clamp((o.r - R.earth) / (R.earth * 1.6), 0, 1) + 0.25 * ((o.ph * 7) % 1));
+      const fall = (t) => seg(t, start, start + 1.5 + 0.12 * o.r) ** 2, f = fall(T);
+      if (f >= 0.999) continue;
+      if (f > 0) { seen = { ...o, r: lerp(o.r, R.earth, f) }; tail = orbitPos(EARTH, { ...o, r: lerp(o.r, R.earth, fall(T - 0.12)) }, T - 0.12); }
+    }
+    const pr = project(cam, orbitPos(EARTH, seen, T));
     if (!onScreen(pr)) continue;
     const isFront = !earth || pr.z <= earth.z;
     if (isFront !== front || behind(pr, earth)) continue;
+    const q = tail && project(cam, tail);
+    if (q) { line([[q.x, q.y], [pr.x, pr.y]], { w: clamp(pr.s * 0.1, 1.2, 2.6), color: PALE, core: false }); g.fillStyle = GOLD; continue; } // burning up
     const k = clamp(pr.s * 0.08, 1.2, 3); g.globalAlpha = 0.85; g.fillRect(pr.x - k / 2, pr.y - k / 2, k, k);
   }
   g.globalAlpha = 1;
@@ -638,7 +648,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];
