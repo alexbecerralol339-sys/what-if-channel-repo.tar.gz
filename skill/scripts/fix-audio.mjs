@@ -13,6 +13,7 @@
 //    assets/music-bed.wav, the bed extended with a 4 s crossfade, and points video.json at it.
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const dir = process.argv[2];
 if (!dir || !fs.existsSync(path.join(dir, 'build/voice')) || !fs.existsSync(path.join(dir, 'build/timeline.json'))) {
@@ -70,6 +71,10 @@ function medianPitch(x, sr) {
   }
   return median(found);
 }
+// The closing "What if?" is the channel's callback: always the same good take (Jessica, from the
+// solar storm episode). ElevenLabs often reads it squeaky or cuts it off when bought alone.
+const CALLBACK = path.join(path.dirname(fileURLToPath(import.meta.url)), '../voice/what-if.wav');
+if (fs.existsSync(CALLBACK)) clips.set('What if?', { attempt: Infinity, file: CALLBACK });
 const LOUD = 0.004, QUIET = 0.0005; // explainroo's trim threshold; the end of an audible tail (-66 dB)
 let problems = 0;
 for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.endsWith('.json'))) {

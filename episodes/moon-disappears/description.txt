@@ -1,0 +1,21 @@
+What if the Moon simply vanished one night? We look at what we'd lose: tides, moonlight, and a steady tilt, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – The Moon helps keep Earth's tilt steady at about 23.4°
+0:20 Hour 0 – The Moon is gone
+0:31 Hour 12 – Tides could shrink to about a third
+0:43 Day 30 – Every night as dark as a new moon
+0:56 Millions of years – Earth's tilt could wander much more
+
+The facts:
+- Earth's axis is tilted about 23.4°, which gives us seasons.
+- The Sun also raises tides, a bit under half as strong as the Moon's, so tides without the Moon would be roughly a third of today's.
+- Many animals time hunting, hiding or spawning by moonlight (corals are a famous example).
+- The Moon damps changes in Earth's tilt. How much the tilt would wander without it is still studied: older models found very large swings, newer ones smaller and slower changes, over millions to billions of years.
+The Moon can't just vanish. Everything after "Now" is a possibility, not a prediction; the wobble in the video is sped up and exaggerated. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Moon #Earth #Space #Shorts
