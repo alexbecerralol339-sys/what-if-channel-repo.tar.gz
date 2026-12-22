@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -159,8 +159,8 @@ const earthSpin = (T) => (SPIN ? SPIN(T) : 1.15 + T * 0.03);
 function shadeEarth(T) {
   const Ld = toSun(EARTH), a = earthSpin(T);
   return (N) => {
-    const b = rotY(TILT ? rotX(N, -TILT(T)) : N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
-    const day = clamp((dryTo(oceansTo(sample(MAPS.day, lon, lat), lat, T), lon, lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
+    const b = rotY(TILT ? lean(N, T, -1) : N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
+    const day = ringShadow(N, T) * clamp((dryTo(oceansTo(sample(MAPS.day, lon, lat), lat, T), lon, lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
     const night = sample(MAPS.night, lon, lat) * clamp((0.12 - lam) * 5, 0, 1) * cityOn(lon, lat, T);
     const v = Math.max(day * 0.85 * (1 + 0.8 * FX.lit(EARTH)), night * 1.15);
     return lerp(v, 0.5, FX.burn); // after the blast: the map is gone
@@ -203,7 +203,7 @@ function shadeSun(T) {
 }
 
 // ---- things around the planets ------------------------------------------------
-let SATS = null, STARS = null, MIRRORS = null, FLUNG = null, CME = null, SHARDS = null;
+let SATS = null, STARS = null, MIRRORS = null, FLUNG = null, CME = null, SHARDS = null, RINGP = null;
 function setup(s) {
   if (SATS) return;
   SATS = Array.from({ length: 2600 }, (_, i) => {
@@ -232,6 +232,12 @@ function setup(s) {
   if (MOONFALL) SHARDS = Array.from({ length: MOONFALL.pieces || 1600 }, (_, i) => {
     const z = s.rand(i + 81) * 2 - 1, q = s.rand(i + 82) * TAU, k = Math.sqrt(1 - z * z), d = Math.cbrt(s.rand(i + 83)) * R.moon;
     return { off: [k * Math.cos(q) * d, z * d, k * Math.sin(q) * d], w: (s.rand(i + 84) - 0.5) * 0.7, falls: s.rand(i + 85) < 0.6, when: s.rand(i + 86) };
+  });
+  // cfg.rings: the ring's particles, in bands with a gap, orbiting slower further out
+  if (RINGS) RINGP = Array.from({ length: RINGS.count || 22000 }, (_, i) => {
+    let u = s.rand(i + 91); if (u > 0.55 && u < 0.6) u += 0.05 * s.rand(i + 92); // a dark gap
+    const r = lerp(RINGS.r0, RINGS.r1, u);
+    return { r, a: s.rand(i + 93) * TAU, y: (s.rand(i + 94) - 0.5) * 0.08, w: 0.5 * (R.earth / r) ** 1.5 };
   });
   if (FLEET) SHIPS = Array.from({ length: FLEET.ships || 90 }, (_, i) => {
     const a = s.rand(i + 51) * TAU, rr = 0.55 + 0.45 * s.rand(i + 52);
@@ -323,10 +329,13 @@ function moonGhost(cam, T) {
   const pr = project(cam, MOON);
   if (pr) line(circle(pr.x, pr.y, R.moon * pr.s, 60), { dashed: true, w: 2, alpha: 0.8 * seg(T, MOON_GONE[0], MOON_GONE[1]) });
 }
-// cfg.tilt(T) = radians: Earth leans by this much (about the x axis, toward the Sun's side views), with its axis drawn through the poles
+// cfg.tilt(T) = radians: Earth leans by this much, about the x axis; cfg.leanToward (radians) turns that
+// axis about y first (default 0; pi/2 leans Earth toward or away from the Sun, as at a solstice)
+// (its axis is drawn through the poles)
+const lean = (v, T, sign = 1) => (LEAN ? rotY(rotX(rotY(v, -LEAN), sign * TILT(T)), LEAN) : rotX(v, sign * TILT(T)));
 function axis(cam, T, earth) {
   if (!TILT) return;
-  const d = rotX([0, 1, 0], TILT(T));
+  const d = lean([0, 1, 0], T);
   for (const k of [1, -1]) {
     const a = project(cam, add(EARTH, mul(d, k * R.earth))), b = project(cam, add(EARTH, mul(d, k * R.earth * 1.6)));
     if (a && b && !(b.z > earth.z && behind(b, earth))) line([[a.x, a.y], [b.x, b.y]], { w: 2.4 });
@@ -350,6 +359,45 @@ function shards(cam, T, earth, front) {
     if (falling) { const q = project(cam, at(o, T - 0.25)); if (q) line([[q.x, q.y], [pr.x, pr.y]], { w: clamp(pr.s * 0.12, 1.2, 3), color: PALE, core: false }); }
     else { const k = clamp(pr.s * 0.3, 1.2, 4.5); g.fillStyle = GOLD; g.fillRect(pr.x - k / 2, pr.y - k / 2, k, k); }
   }
+}
+// ---- rings: cfg.rings = { r0, r1, t } --------------------------------------------
+// A flat ring of icy particles from radius r0 to r1 in Earth's equatorial plane (tilted with cfg.tilt),
+// growing in from story time t over 3 s; it casts its shadow on Earth.
+const ringOn = (T) => (RINGS ? seg(T, RINGS.t, RINGS.t + 3) : 0);
+const ringNormal = (T) => (TILT ? lean([0, 1, 0], T) : [0, 1, 0]);
+function ringShadow(N, T) {
+  const on = ringOn(T); if (!on) return 1;
+  const n = ringNormal(T), L = toSun(EARTH), P = mul(N, R.earth), dn = dot(L, n);
+  if (Math.abs(dn) < 1e-4) return 1;
+  const t = -dot(P, n) / dn; if (t <= 0) return 1;
+  const r = Math.hypot(...add(P, mul(L, t)));
+  const u = (r - RINGS.r0) / (RINGS.r1 - RINGS.r0);
+  return u > 0 && u < 1 && !(u > 0.55 && u < 0.6) ? 1 - 0.75 * on : 1; // light passes through the gap
+}
+function rings(cam, T, earth, front) {
+  const on = ringOn(T); if (!on) return;
+  const inPlane = (v) => add(EARTH, TILT ? lean(v, T) : v);
+  // the edges and the gap, as lines (dashed where they pass behind Earth)
+  for (const r of [RINGS.r0, lerp(RINGS.r0, RINGS.r1, 0.55), lerp(RINGS.r0, RINGS.r1, 0.6), RINGS.r1]) {
+    let run = [];
+    const flush = () => { if (run.length > 1) line(run, { w: 1.6, core: false, alpha: on }); run = []; };
+    for (let i = 0; i <= 240; i++) {
+      const a = (i / 240) * TAU, pr = project(cam, inPlane([Math.cos(a) * r, 0, Math.sin(a) * r]));
+      const isFront = !earth || (pr && pr.z <= earth.z);
+      if (pr && isFront === front && !(earth && !isFront && behind(pr, earth))) run.push([pr.x, pr.y]); else flush();
+    }
+    flush();
+  }
+  g.fillStyle = GOLD;
+  for (let i = 0; i < RINGP.length * on; i++) {
+    const o = RINGP[i], a = o.a + o.w * T, X = inPlane([Math.cos(a) * o.r, o.y, Math.sin(a) * o.r]);
+    const pr = project(cam, X);
+    if (!onScreen(pr)) continue;
+    const isFront = !earth || pr.z <= earth.z;
+    if (isFront !== front || behind(pr, earth)) continue;
+    const k = clamp(pr.s * 0.07, 1.2, 2.4); g.globalAlpha = 0.85; g.fillRect(pr.x - k / 2, pr.y - k / 2, k, k);
+  }
+  g.globalAlpha = 1;
 }
 function flung(cam, T, earth, front) {
   if (!FLING) return;
@@ -643,7 +691,7 @@ function frame(s, ctx, T) {
     { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); flareLoops(cam, T); mirrors(cam, T, sun, true); shells(cam); } },
     { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS)); const c = marsCities(cam, T); cityLabels(c, T); } },
     { C: moonPos(T), draw: () => { const m = moonPos(T); if (moonSize(T) > 0) sphere(cam, m, R.moon * moonSize(T), shadeRock(MAPS.moon, m)); moonGhost(cam, T); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
-    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); shards(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); if (e) axis(cam, T, e); aurora(cam, T); satellites(cam, T, e, true); flung(cam, T, e, true); shards(cam, T, e, true); if (e) ring(cam, T, e, true); } },
+    { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); rings(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); shards(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); if (e) axis(cam, T, e); aurora(cam, T); satellites(cam, T, e, true); rings(cam, T, e, true); flung(cam, T, e, true); shards(cam, T, e, true); if (e) ring(cam, T, e, true); } },
   ];
   groups.map((o) => ({ ...o, z: dot(sub(o.C, cam.p), cam.f) })).sort((a, b) => b.z - a.z).forEach((o) => o.draw());
   debris(cam); cloud(cam, T); crossings(cam, T); fleet(cam, T);
@@ -663,7 +711,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];

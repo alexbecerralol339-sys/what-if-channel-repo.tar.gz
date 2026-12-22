@@ -1,0 +1,22 @@
+What if Earth had rings like Saturn? We see how they'd look from space and from the ground, and what their shadow could do, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – Earth has no rings today
+0:20 Rings – A band of ice and rock above the equator
+0:31 Equator – A thin bright line straight overhead
+0:43 Winter – The ring's shadow could chill winters
+0:56 Before? – Earth may have had a ring 466 million years ago
+
+The facts:
+- Saturn's main rings are mostly water ice and in many places only about ten meters thick.
+- A ring would lie above the equator, close to the planet, inside the distance where a moon would be torn apart.
+- Seen from the equator, a ring is edge on: a thin line overhead. Farther north or south it would arch across the sky.
+- In winter, the Sun sits on the other side of the ring's plane, so the ring's shadow falls on the winter hemisphere.
+- A 2024 study suggested Earth may have had a ring of debris about 466 million years ago, based on where impact craters from that time lie. It is a hypothesis, not settled.
+Earth has no rings. Everything after "Now" is a possibility, not a prediction. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Earth #Saturn #Space #Shorts

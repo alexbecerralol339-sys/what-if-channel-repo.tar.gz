@@ -14,15 +14,10 @@ Times are story seconds: 0 is the first stop, the intro runs from `-intro` to 0.
 - `stops`: `{ year, t0, t1, name, line: [two short UPPERCASE lines], show }`. The hatched year rises at `t0` and drops at `t1`. `name` goes in "FIG. 0n — NAME" and "IN TRANSIT → NAME". `show` builds an extra at that stop: `ring` (ring and four space elevators around Earth), `base` (Moon base), `cities` (Mars domes), `mirrors` (swarm around the Sun). Satellites around Earth are always on. Leave out `show` for none.
 - Optional per stop: `big` (hatched text instead of the year, e.g. `'8:20'`) and `tick` (timeline label).
 - Optional: `clock: (v) => text` for the top-right counter (default `YEAR n`); `even: true` spaces timeline stops equally.
-- Optional effects (details in format.js comments; T is story time):
-  - `lights: (T) => 0..1` city lights on, one city at a time ("power went out").
-  - `fleet: { ships, path: [[t, point, spread], …] }` ship swarm; `satsOn: (T) => 0..1` satellites ("aliens invaded"); `satsFall: { t0, t1 }` they all fall and burn up ("every satellite fell").
-  - `spin: (T) => radians` Earth's turn; `fling: { t, dur }` debris flung east; `oceans: (T) => 0..1` seas drain to the poles ("Earth stopped spinning").
-  - `storm: { flare, hit, aurora: (T) => 0..1 }` flare loops, a cloud reaching Earth at `hit`, auroras toward the tropics ("solar storm").
-  - `dry: (T) => 0..1` the oceans drain away, coasts first, showing the seabed ("oceans disappeared").
-  - `moonfall: { start, breakup, r, rain: [t0, t1] }` the Moon spirals in, breaks up at radius `r` into a ring, pieces rain down ("Moon crashed").
-  - `moonGone: [t0, t1]` the Moon vanishes; `tilt: (T) => radians` Earth's axis, drawn ("Moon disappeared").
-  - `nova: { t, light: [[t, BODY], …], blast: [t, BODY] }` the Sun explodes ("Sun exploded").
+- Optional effects; details in format.js comments, examples in episodes/*/scenes.js (T is story time):
+  `lights` city lights; `fleet`, `satsOn`, `satsFall` ships and satellites; `spin`, `fling`, `oceans` Earth stops;
+  `storm` flare, cloud, auroras; `dry` oceans drain; `moonfall`, `moonGone` the Moon falls or vanishes; `tilt` Earth's axis;
+  `rings` a ring around Earth with its shadow; `nova` the Sun explodes.
 - `keys`: the camera. `{ t, p, q, v }`: where it is, what it looks at, its speed. Without `v` it stops there. Place it from the bodies: `add(MOON, [-10, 3, 6])`. Earth radius 10, Moon 2.7, Mars 5.3, Sun 110. Give each stop a key at `t0` and `t1`; a fly-by key with `v` keeps it moving.
 - `sfx`: `[time, name]` in story seconds: ding, whoosh, rise, click.
 

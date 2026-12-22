@@ -83,7 +83,8 @@ for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.en
   if (!info.chunks?.length || !fs.existsSync(wavFile)) continue;
   const { sr, ch, s: old } = readWav(wavFile);
   if (ch !== 1) throw new Error(`${wavFile}: expected mono`);
-  const out = new Float32Array(old.length);
+  // room for the last sentence to run a little longer than before (the saved callback can be longer)
+  let out = new Float32Array(old.length + 2 * sr), used = old.length;
   const win = Math.round(sr * 0.01), ms = (x) => Math.round((sr * x) / 1000);
   const report = [], pitches = [];
   info.chunks.forEach((c, ci) => {
@@ -119,6 +120,7 @@ for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.en
     for (let i = 0; i < fadeIn; i++) piece[i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fadeIn);
     for (let i = 0; i < fadeOut; i++) piece[piece.length - 1 - i] *= 0.5 - 0.5 * Math.cos((Math.PI * i) / fadeOut);
     out.set(piece, at);
+    used = Math.max(used, at + piece.length);
     // self-check: the sentence must now end quietly
     let endPeak = 0;
     for (let i = Math.max(0, piece.length - ms(20)); i < piece.length; i++) endPeak = Math.max(endPeak, Math.abs(piece[i]));
@@ -133,6 +135,8 @@ for (const f of fs.readdirSync(path.join(dir, 'build/voice')).filter((f) => f.en
     problems++;
     report.push(`  ODD PITCH (${Math.round(hz)} Hz, the voice is usually ${Math.round(usual)} Hz; buy it again): ${c.text}`);
   }
+  out = out.subarray(0, used);
+  if (used > old.length) { info.duration = Math.round((used / sr) * 1000) / 1000; fs.writeFileSync(path.join(dir, 'build/voice', f), JSON.stringify(info, null, 2)); }
   writeWav(wavFile, out, sr);
   console.log(`${info.id}: ${info.chunks.length} sentences rejoined with fades\n${report.join('\n')}`);
 }
