@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, MARS_SPIN = 0, MARKS = null, SIGNAL = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -193,7 +193,7 @@ function cityOn(lon, lat, T) {
   const c = Math.floor(lon * 19) * 7.13 + Math.floor(lat * 19) * 3.71, h = Math.abs(Math.sin(c * 12.9898) * 43758.5453) % 1;
   return clamp((LIGHTS(T) - h) * 25, 0, 1);
 }
-const shadeRock = (map, C) => { const Ld = toSun(C); return (N) => { const b = N, lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)); return 0.04 + sample(map, lon, lat) * clamp(dot(N, Ld) * 1.25, 0, 1) * 1.05 * (1 + 0.8 * FX.lit(C)); }; };
+const shadeRock = (map, C, spin = 0) => { const Ld = toSun(C); return (N) => { const b = spin ? rotY(N, -spin) : N, lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)); return 0.04 + sample(map, lon, lat) * clamp(dot(N, Ld) * 1.25, 0, 1) * 1.05 * (1 + 0.8 * FX.lit(C)); }; };
 function shadeSun(T) {
   return (N, mu) => {
     const b = rotY(N, -T * 0.05), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1));
@@ -398,6 +398,29 @@ function rings(cam, T, earth, front) {
     const k = clamp(pr.s * 0.07, 1.2, 2.4); g.globalAlpha = 0.85; g.fillRect(pr.x - k / 2, pr.y - k / 2, k, k);
   }
   g.globalAlpha = 1;
+}
+// ---- Mars: cfg.marsSpin (radians) turns Mars's map (default 0); cfg.marks = [{ lat, lon, t0, t1, text }]
+// labels places on Mars (degrees, east positive) from t0 to t1 while they face the camera.
+// shortcut: marks are on Mars only; give them a body field if another planet needs them.
+const marsDir = (lat, lon) => rotY([Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD)], MARS_SPIN);
+function marks(cam, T) {
+  for (const m of MARKS || []) {
+    if (T < m.t0 || T > m.t1) continue;
+    const d = marsDir(m.lat, m.lon);
+    if (dot(d, norm(sub(cam.p, MARS))) < 0.15) continue;
+    const pr = project(cam, add(MARS, mul(d, R.mars)));
+    if (!pr) continue;
+    line(circle(pr.x, pr.y, Math.max(6, pr.s * 0.5), 32), { w: 2, core: false, alpha: expOut(seg(T, m.t0, m.t0 + 0.35)) });
+    leader(pr, m.text, T, m.t0, pr.x + 240 + m.text.length * LAY.lead * 0.8 < LAY.right ? 1 : -1); // to the right if the label fits there
+  }
+}
+// cfg.signal = [t0, t1]: a pulse of light leaves Mars at t0 and reaches Earth at t1
+function signal(cam, T) {
+  if (!SIGNAL || T < SIGNAL[0] || T > SIGNAL[1] + 0.3) return;
+  // eases out, so the last stretch into Earth stays on screen
+  const at = (t) => { const p = 1 - (1 - seg(t, SIGNAL[0], SIGNAL[1])) ** 3; return add(mul(MARS, 1 - p), mul(EARTH, p)); };
+  const a = project(cam, at(T - 1.5)), b = project(cam, at(T));
+  if (a && b) { line([[a.x, a.y], [b.x, b.y]], { w: 4, color: PALE }); g.fillStyle = PALE; g.fillRect(b.x - 5, b.y - 5, 10, 10); }
 }
 function flung(cam, T, earth, front) {
   if (!FLING) return;
@@ -689,18 +712,18 @@ function frame(s, ctx, T) {
   grid(); stars(cam);
   const groups = [
     { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); flareLoops(cam, T); mirrors(cam, T, sun, true); shells(cam); } },
-    { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS)); const c = marsCities(cam, T); cityLabels(c, T); } },
+    { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS, MARS_SPIN)); const c = marsCities(cam, T); cityLabels(c, T); marks(cam, T); } },
     { C: moonPos(T), draw: () => { const m = moonPos(T); if (moonSize(T) > 0) sphere(cam, m, R.moon * moonSize(T), shadeRock(MAPS.moon, m)); moonGhost(cam, T); const b = moonBase(cam, T); if (b && T < stopOf('base').t1 + 3) leader(b, 'BASE', T, at('base') + 1.7); } },
     { C: EARTH, draw: () => { const pe = project(cam, EARTH), e = pe ? { ...pe, Rs: R.earth * pe.s } : null; satellites(cam, T, e, false); rings(cam, T, e, false); if (e) ring(cam, T, e, false); flung(cam, T, e, false); shards(cam, T, e, false); sphere(cam, EARTH, R.earth, shadeEarth(T)); if (e) axis(cam, T, e); aurora(cam, T); satellites(cam, T, e, true); rings(cam, T, e, true); flung(cam, T, e, true); shards(cam, T, e, true); if (e) ring(cam, T, e, true); } },
   ];
   groups.map((o) => ({ ...o, z: dot(sub(o.C, cam.p), cam.f) })).sort((a, b) => b.z - a.z).forEach((o) => o.draw());
-  debris(cam); cloud(cam, T); crossings(cam, T); fleet(cam, T);
+  debris(cam); cloud(cam, T); signal(cam, T); crossings(cam, T); fleet(cam, T);
   overlay(T);
   ctx.drawImage(L, 0, 0);
 }
-function leader(pr, text, T, t0) {
+function leader(pr, text, T, t0, side = 0) {
   const p = expOut(seg(T, t0, t0 + 0.35)); if (p <= 0) return;
-  const d = pr.x + 400 > LAY.right ? -1 : 1, x1 = pr.x + d * 170 * p, y1 = pr.y - 120 * p; // leaders turn left near the right edge
+  const d = side || (pr.x + 400 > LAY.right ? -1 : 1), x1 = pr.x + d * 170 * p, y1 = pr.y - 120 * p; // leaders turn left near the right edge
   line([[pr.x, pr.y], [x1, y1], [x1 + d * 60 * p, y1]], { w: 1.6, core: false });
   label(text, x1 + d * 70, y1 + 8, { chars: text.length * p * 1.4, size: LAY.lead, align: d < 0 ? 'right' : 'left' });
 }
@@ -711,7 +734,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null, marsSpin: MARS_SPIN = 0, marks: MARKS = null, signal: SIGNAL = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];

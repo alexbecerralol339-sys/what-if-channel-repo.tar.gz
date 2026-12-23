@@ -17,7 +17,8 @@ Times are story seconds: 0 is the first stop, the intro runs from `-intro` to 0.
 - Optional effects; details in format.js comments, examples in episodes/*/scenes.js (T is story time):
   `lights` city lights; `fleet`, `satsOn`, `satsFall` ships and satellites; `spin`, `fling`, `oceans` Earth stops;
   `storm` flare, cloud, auroras; `dry` oceans drain; `moonfall`, `moonGone` the Moon falls or vanishes; `tilt` Earth's axis;
-  `rings` a ring around Earth with its shadow; `nova` the Sun explodes.
+  `rings` a ring around Earth with its shadow; `nova` the Sun explodes;
+  `marsSpin`, `marks`, `signal` turn Mars, label places on it, send light from Mars to Earth.
 - `keys`: the camera. `{ t, p, q, v }`: where it is, what it looks at, its speed. Without `v` it stops there. Place it from the bodies: `add(MOON, [-10, 3, 6])`. Earth radius 10, Moon 2.7, Mars 5.3, Sun 110. Give each stop a key at `t0` and `t1`; a fly-by key with `v` keeps it moving.
 - `sfx`: `[time, name]` in story seconds: ding, whoosh, rise, click.
 

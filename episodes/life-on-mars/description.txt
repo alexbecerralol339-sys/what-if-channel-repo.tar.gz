@@ -1,0 +1,21 @@
+What if we found something alive on Mars? From the rover searching Jezero Crater to the news racing home, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – Perseverance is searching Jezero Crater, an ancient lake bed
+0:20 Spots – One rock's spots could hint at ancient life
+0:31 Found? – What if we found living microbes underground?
+0:43 Message – The news takes 3 to 22 minutes to reach Earth
+0:56 After – Life could be common in the universe
+
+The facts:
+- NASA's Perseverance rover has explored Jezero Crater since 2021. The crater held a lake billions of years ago.
+- In 2025 NASA reported that a rock it sampled ("Cheyava Falls") has spots that, on Earth, are often made by microbes: a possible sign of ancient life, not proof. Other, non-living explanations are still possible.
+- A 2024 study of InSight's quake data suggested there may be liquid water deep in Mars's crust, roughly 10 to 20 km down. It has not been confirmed.
+- Light takes about 3 to 22 minutes to travel between Mars and Earth, depending on where the planets are.
+No living things have been found on Mars. Everything after "Spots" is a possibility, not a prediction. Not to scale.
+
+Maps: Mars map by James Hastings-Trew, Planet Pixel Emporium, made from NASA/USGS data (check its terms before commercial use). Earth and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Mars #Space #Science #Shorts
