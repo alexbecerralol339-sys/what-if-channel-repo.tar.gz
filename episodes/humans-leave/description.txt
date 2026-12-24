@@ -1,0 +1,21 @@
+What if every human left Earth and stayed away for a hundred years? We watch the lights go out, the satellites fall and nature move back in, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – More than 8 billion people light up the night
+0:20 Leave – Everyone boards a ship and heads into space
+0:31 Day 3 – City lights could go out within days
+0:43 Year 30 – Satellites in low orbits come down
+0:56 Year 100 – Forests could take back the cities
+
+The facts:
+- More than 8 billion people live on Earth.
+- Power plants and grids need people to run them; without them, they would shut down, and how fast would vary from hours to weeks.
+- Thin air high up slowly drags down satellites in low orbits. The ISS needs regular boosts; without them, low satellites fall within years to decades, while high ones like GPS stay up far longer.
+- After the 1986 Chernobyl accident, people left the area around it, and forests and wildlife came back within decades.
+Everyone can't leave Earth like this. Everything after "Now" is a possibility, not a prediction, and the timing is compressed. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). Mars map by James Hastings-Trew, Planet Pixel Emporium, made from NASA/USGS data (check its terms before commercial use). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Earth #Space #Nature #Shorts

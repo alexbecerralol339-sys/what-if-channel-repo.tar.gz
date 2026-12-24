@@ -694,6 +694,8 @@ function fleet(cam, T) {
   for (const o of SHIPS) {
     const pr = project(cam, shipAt(o, T)), nx = project(cam, shipAt(o, T + 0.05));
     if (!onScreen(pr, 20) || !nx || bodies.some((b) => behind(pr, b))) continue;
+    // cfg.fleet.hideInside: skip ships inside a planet, so a fleet can launch from one (off by default)
+    if (FLEET.hideInside && [[EARTH, R.earth], [MOON, R.moon], [MARS, R.mars]].some(([C, r]) => dist(shipAt(o, T), C) < r)) continue;
     let dx = nx.x - pr.x, dy = nx.y - pr.y; const n = Math.hypot(dx, dy) || 1; dx /= n; dy /= n;
     const k = clamp(pr.s * 0.3, 3, 14); // a chevron pointing where it flies
     g.beginPath(); g.moveTo(pr.x + dx * k, pr.y + dy * k);
