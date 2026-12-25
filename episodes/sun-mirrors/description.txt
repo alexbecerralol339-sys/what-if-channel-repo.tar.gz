@@ -1,0 +1,22 @@
+What if we surrounded the Sun with mirrors to catch its light? From the first mirror to a swarm that could make our Sun seem to fade, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – One second of sunlight beats 600,000 years of human energy use
+0:20 First – The first mirrors go into orbit around the Sun
+0:31 Swarm – Billions of mirrors could catch its light
+0:43 Build – It could take a whole planet's worth of material
+0:56 Far away – To distant watchers, the Sun could seem to fade
+
+The facts:
+- The Sun gives off about 3.8 × 10^26 watts. In one second, that is more energy than humanity uses in over half a million years (at roughly 600 exajoules a year).
+- Earth intercepts only about one two-billionth of the Sun's output.
+- In 1960 the physicist Freeman Dyson suggested that an advanced civilization might surround its star with structures to capture its energy.
+- Ideas for building such a swarm often imagine mining Mercury for material. No one knows how to do this.
+- Astronomers have searched for stars that dim oddly or glow too much in infrared. So far, every candidate has had a natural explanation or remains unconfirmed.
+Everything after "Now" is a possibility, not a plan. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #DysonSphere #Sun #Space #Shorts

@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, MARS_SPIN = 0, MARKS = null, SIGNAL = null, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, MARS_SPIN = 0, MARKS = null, SIGNAL = null, MIRRORS_ON = null, SUN_DIM = null, MIRROR_N = 3200, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -198,7 +198,8 @@ function shadeSun(T) {
   return (N, mu) => {
     const b = rotY(N, -T * 0.05), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1));
     const gran = 0.5 + 0.5 * Math.sin(lon * 90 + Math.sin(lat * 70 + T * 0.6) * 1.5) * Math.sin(lat * 85 + Math.cos(lon * 60 - T * 0.4) * 1.5);
-    return Math.max((0.3 + 0.7 * mu) * (0.88 + 0.12 * gran), FX.flash, FX.core, flareFlash(T)); // limb darkening times granulation (procedural); white-hot when it blows
+    // cfg.sunDim(T) = 0..1: the Sun looks dimmer (its light caught by a swarm)
+    return Math.max((0.3 + 0.7 * mu) * (0.88 + 0.12 * gran) * (SUN_DIM ? 1 - 0.75 * clamp(SUN_DIM(T), 0, 1) : 1), FX.flash, FX.core, flareFlash(T)); // limb darkening times granulation (procedural); white-hot when it blows
   };
 }
 
@@ -243,7 +244,8 @@ function setup(s) {
     const a = s.rand(i + 51) * TAU, rr = 0.55 + 0.45 * s.rand(i + 52);
     return { off: [Math.cos(a) * rr, (s.rand(i + 53) - 0.5) * 0.3, Math.sin(a) * rr], spin: 0.12 + 0.1 * s.rand(i + 54) };
   });
-  MIRRORS = Array.from({ length: 3200 }, (_, i) => {
+  MIRRORS = Array.from({ length: MIRROR_N }, // cfg.mirrorCount (default 3200)
+    (_, i) => {
     const band = i % 5, r = R.sun * (1.4 + 0.12 * band + 0.08 * s.rand(i + 31));
     return { r, inc: (band - 2) * 14 * RAD + (s.rand(i + 32) - 0.5) * 4 * RAD, node: band * 0.7, ph: s.rand(i + 33) * TAU, w: 0.22 * (R.sun * 1.4 / r) ** 1.5, at: s.rand(i + 34) };
   });
@@ -539,7 +541,8 @@ function marsCities(cam, T) {
 }
 
 function mirrors(cam, T, sun, front) {
-  const m0 = at('mirrors'), n = expOut(seg(T, m0 - 4.5, m0 + 2));
+  // cfg.mirrorsOn(T) = 0..1: the share of the swarm that is built, in place of the build at the 'mirrors' stop
+  const m0 = at('mirrors'), n = MIRRORS_ON ? clamp(MIRRORS_ON(T), 0, 1) : expOut(seg(T, m0 - 4.5, m0 + 2));
   if (n <= 0) return;
   g.strokeStyle = GOLD; g.lineWidth = 1.4; g.beginPath();
   for (const o of MIRRORS) {
@@ -736,7 +739,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null, marsSpin: MARS_SPIN = 0, marks: MARKS = null, signal: SIGNAL = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null, marsSpin: MARS_SPIN = 0, marks: MARKS = null, signal: SIGNAL = null, mirrorsOn: MIRRORS_ON = null, mirrorCount: MIRROR_N = 3200, sunDim: SUN_DIM = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];
