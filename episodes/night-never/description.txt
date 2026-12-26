@@ -1,0 +1,22 @@
+What if night never came again, anywhere on Earth? From the Arctic's midnight sun to a world that never sees the stars, in one unbroken shot.
+
+0:00 What if?
+0:06 Now – In Arctic summer, the Sun never sets
+0:20 Day 1 – What if night never came anywhere?
+0:31 Week 1 – Our body clocks could get lost
+0:43 Year 1 – Night animals could lose their world
+0:56 Later – We might never see the stars again
+
+The facts:
+- North of the Arctic Circle, the Sun stays up around the clock in summer, for days to months depending on how far north you are.
+- In 1993 a Russian experiment, Znamya 2, unfolded a 20-meter mirror in orbit and briefly swept a spot of reflected sunlight, a few kilometers wide, across night-time Europe.
+- Our bodies release the hormone melatonin in the dark, which helps set our sleep cycle.
+- Roughly 30% of vertebrates (animals with backbones) and over 60% of invertebrates are active mostly at night, according to a widely cited 2010 study.
+- Nights let the ground lose heat; constant sunlight could make many places hotter.
+Night can't actually be switched off like this. Everything after "Now" is a possibility, not a prediction. Not to scale.
+
+Maps: Earth day, Earth night and Moon maps from the three.js examples, derived from NASA imagery (Blue Marble, Earth at Night / Black Marble, lunar imagery). The Sun's surface is procedural.
+
+Narration: AI voice (ElevenLabs).
+
+#WhatIf #Night #Earth #Science #Shorts

@@ -58,7 +58,7 @@ const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const EARTH = [0, 0, 0], MOON = [55, 3, 45], MARS = [880, 12, -160], SUN = [-3000, -500, 300];
 export { add };
 // set by flight(cfg)
-let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, MARS_SPIN = 0, MARKS = null, SIGNAL = null, MIRRORS_ON = null, SUN_DIM = null, MIRROR_N = 3200, SHIPS = null;
+let STOPS = [], KEYS = [], INTRO = 0, TITLE = null, TAG = 'WHAT IF?', END = 60, EVEN = false, NOVA = null, LIGHTS = null, FLEET = null, SATS_ON = null, SPIN = null, FLING = null, OCEANS = null, STORM = null, DRY = null, MOONFALL = null, SATS_FALL = null, MOON_GONE = null, TILT = null, LEAN = 0, RINGS = null, MARS_SPIN = 0, MARKS = null, SIGNAL = null, MIRRORS_ON = null, SUN_DIM = null, MIRROR_N = 3200, DAYLIGHT = null, STARS_ON = null, SHIPS = null;
 let CLOCK = (v) => `YEAR ${Math.floor(v)}`;
 // when a stop's extra (satellites are always on) starts: the t0 of the stop that shows it
 const NEVER = 1e9; // a stop extra that no stop shows starts never (Infinity would turn the easing maths into NaN)
@@ -157,9 +157,10 @@ const toSun = (C) => norm(sub(SUN, C));
 // cfg.spin(T) = Earth's turn in radians at story time T (default: a slow steady turn)
 const earthSpin = (T) => (SPIN ? SPIN(T) : 1.15 + T * 0.03);
 function shadeEarth(T) {
-  const Ld = toSun(EARTH), a = earthSpin(T);
+  // cfg.daylight(T) = 0..1: the night side is lit too (as if by mirrors in orbit), and its city lights fade
+  const Ld = toSun(EARTH), a = earthSpin(T), dl = DAYLIGHT ? clamp(DAYLIGHT(T), 0, 1) : 0;
   return (N) => {
-    const b = rotY(TILT ? lean(N, T, -1) : N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dot(N, Ld);
+    const b = rotY(TILT ? lean(N, T, -1) : N, -a), lon = Math.atan2(b[0], b[2]), lat = Math.asin(clamp(b[1], -1, 1)), lam = dl ? Math.max(dot(N, Ld), 0.75 * dl) : dot(N, Ld);
     const day = ringShadow(N, T) * clamp((dryTo(oceansTo(sample(MAPS.day, lon, lat), lat, T), lon, lat, T) - 0.08) * 1.5, 0, 1) * clamp(lam * 1.3, 0, 1);
     const night = sample(MAPS.night, lon, lat) * clamp((0.12 - lam) * 5, 0, 1) * cityOn(lon, lat, T);
     const v = Math.max(day * 0.85 * (1 + 0.8 * FX.lit(EARTH)), night * 1.15);
@@ -565,13 +566,16 @@ function grid() {
   for (let y = CY % 60; y <= H; y += 60) { g.globalAlpha = Math.round((y - CY) / 60) % 5 === 0 ? 0.5 : 0.22; g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
   g.restore();
 }
-function stars(cam) {
+// cfg.starsOn(T) = 0..1: how much of the starry sky shows
+function stars(cam, T) {
+  const on = STARS_ON ? clamp(STARS_ON(T), 0, 1) : 1;
+  if (on <= 0) return;
   g.fillStyle = GOLD;
   for (const st of STARS) {
     const z = dot(st.d, cam.f); if (z < 0.05) continue;
     const x = CX + SHIFT + (F * dot(st.d, cam.r)) / z, y = CY + SHIFTY - (F * dot(st.d, cam.u)) / z;
     if (x < 0 || x > W || y < 0 || y > H) continue;
-    g.globalAlpha = 0.18 + st.b * 0.35; g.fillRect(x, y, 1.6, 1.6);
+    g.globalAlpha = (0.18 + st.b * 0.35) * on; g.fillRect(x, y, 1.6, 1.6);
   }
   g.globalAlpha = 1;
 }
@@ -714,7 +718,7 @@ function frame(s, ctx, T) {
   layer(); setup(s); novaAt(T);
   const cam = camera(T);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = BLUE; g.fillRect(0, 0, W, H);
-  grid(); stars(cam);
+  grid(); stars(cam, T);
   const groups = [
     { C: SUN, draw: () => { const sun = project(cam, SUN) ? { ...project(cam, SUN), Rs: R.sun * project(cam, SUN).s } : null; mirrors(cam, T, sun, false); sphere(cam, SUN, R.sun * FX.size, shadeSun(T)); flareLoops(cam, T); mirrors(cam, T, sun, true); shells(cam); } },
     { C: MARS, draw: () => { sphere(cam, MARS, R.mars, shadeRock(MAPS.mars, MARS, MARS_SPIN)); const c = marsCities(cam, T); cityLabels(c, T); marks(cam, T); } },
@@ -739,7 +743,7 @@ function cityLabels(cities, T) {
 // The scene: flight(cfg) returns the scene function for scenes.js.
 // cfg: { intro, title, tag, stops, keys, sfx } — see guide.md.
 export function flight(cfg) {
-  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null, marsSpin: MARS_SPIN = 0, marks: MARKS = null, signal: SIGNAL = null, mirrorsOn: MIRRORS_ON = null, mirrorCount: MIRROR_N = 3200, sunDim: SUN_DIM = null } = cfg);
+  ({ stops: STOPS, keys: KEYS, intro: INTRO = 0, title: TITLE = null, tag: TAG = 'WHAT IF?', even: EVEN = false, nova: NOVA = null, lights: LIGHTS = null, fleet: FLEET = null, satsOn: SATS_ON = null, spin: SPIN = null, fling: FLING = null, oceans: OCEANS = null, storm: STORM = null, dry: DRY = null, moonfall: MOONFALL = null, satsFall: SATS_FALL = null, moonGone: MOON_GONE = null, tilt: TILT = null, leanToward: LEAN = 0, rings: RINGS = null, marsSpin: MARS_SPIN = 0, marks: MARKS = null, signal: SIGNAL = null, mirrorsOn: MIRRORS_ON = null, mirrorCount: MIRROR_N = 3200, sunDim: SUN_DIM = null, daylight: DAYLIGHT = null, starsOn: STARS_ON = null } = cfg);
   if (cfg.clock) CLOCK = cfg.clock;
   END = STOPS[STOPS.length - 1].t1;
   const sfx = cfg.sfx || [];
